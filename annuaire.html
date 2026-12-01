@@ -1,0 +1,3067 @@
+<!DOCTYPE html>
+<!-- ======================================================================
+     ANNUAIRE INTERACTIF  .  fichier autonome : application + donnees
+     ======================================================================
+     Ouvrez ce fichier par un double-clic dans votre navigateur.
+
+     REPERES DANS LE CODE (recherche Ctrl+F dans un editeur de texte) :
+       . "IMPORT MANUEL"    : zone ou coller un annuaire au format CSV
+       . "ZONE AUTOMATIQUE" : donnees enregistrees par l application,
+                              en fin de fichier, a ne pas modifier a la main
+     ====================================================================== -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annuaire interactif</title>
+<style>
+:root{
+  --bg:#eef1f5; --panel:#fff; --ink:#16202c; --muted:#6a7684; --line:#dfe4ea;
+  --accent:#1d4ed8; --accent-d:#17359c; --ok:#0f7b45; --warn:#b4600a; --danger:#b42318;
+  --head:#1f2a37; --zebra:#f7f9fb; --radius:10px;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* ---------- barre haute ---------- */
+.topbar{background:var(--head);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;min-width:200px;flex:1}
+.brand .t{font-weight:700;font-size:16px;letter-spacing:.3px}
+.brand .s{font-size:12px;color:#aab6c4}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.search{position:relative}
+.search input{background:#2b3745;border:1px solid #3c4a5a;color:#fff;border-radius:8px;padding:7px 10px 7px 30px;width:230px;outline:none}
+.search input::placeholder{color:#8e9bab}
+.search input:focus{border-color:#5b8cf5;background:#30404f}
+.search .ic{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#8e9bab;font-size:13px}
+
+.btn{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.12s}
+.btn:hover{background:#f1f4f8}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-d)}
+.btn.ghost{background:transparent;border-color:#45526180;color:#e7ecf2}
+.btn.ghost:hover{background:#ffffff1a}
+.btn.danger{background:#fff;border-color:#f0c4c0;color:var(--danger)}
+.btn.danger:hover{background:#fdf1f0}
+.btn.sm{padding:4px 8px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600}
+.chip.ro{background:#e7f3ec;color:var(--ok)}
+.chip.rw{background:#fdf0dd;color:var(--warn)}
+
+/* ---------- barre édition ---------- */
+.viewbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.viewbar select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;max-width:220px}
+.viewbar .sp{flex:1}
+.viewbar .tri-mobile{display:none}
+.pastille{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:default}
+.pastille[hidden]{display:none}
+.pastille.f{background:#e8effd;color:var(--accent);cursor:pointer}
+.pastille.ok{background:#e7f3ec;color:var(--ok)}
+.pastille.ko{background:#fdecea;color:var(--danger)}
+.pastille.av{background:#fdf0dd;color:var(--warn);cursor:pointer}
+.fbtn{background:#ffffff1f;border:0;color:#fff;border-radius:6px;cursor:pointer;padding:2px 5px;line-height:1;opacity:.6;font-size:11px}
+.fbtn:hover{opacity:1;background:#ffffff38}
+.fbtn.on{opacity:1;background:#ffd47a;color:#1f2a37}
+.filtre{width:270px;padding:8px}
+.filtre input[type=search]{width:100%;border:1px solid var(--line);border-radius:7px;padding:6px 8px;outline:none;margin-bottom:6px}
+.filtre .liste{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:4px}
+.filtre label{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:5px;cursor:pointer;font-size:13px}
+.filtre label:hover{background:#f1f4f8}
+.filtre label span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filtre label i{font-style:normal;color:var(--muted);font-size:11px}
+.filtre .bas{display:flex;gap:6px;margin-top:8px}
+.filtre .bas button{flex:1;display:block;text-align:center;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px;cursor:pointer;width:auto}
+tr.suite td{text-align:center;padding:14px;background:#fafbfc}
+tr.suite td::before{content:none!important}
+tr.grp td{background:#e9eef5;font-weight:700;padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--line);user-select:none}
+tr.grp td .cnt{font-weight:400;color:var(--muted);margin-left:6px}
+tr.grp:hover td{background:#dfe7f1}
+tbody tr.cliquable{cursor:pointer}
+.cell.invalide{box-shadow:inset 3px 0 0 var(--danger);background:#fdf3f2}
+td input.ed.invalide{box-shadow:inset 3px 0 0 var(--danger);background:#fdf3f2}
+.fiche dl{display:grid;grid-template-columns:38% 1fr;gap:0;margin:0}
+.fiche dt{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);padding:9px 8px 9px 0;border-bottom:1px solid var(--line)}
+.fiche dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line);word-break:break-word}
+.fiche dd a{color:var(--accent);text-decoration:none}
+.tbl2{width:100%;min-width:0;border-collapse:collapse;font-size:13px}
+.tbl2 th{position:static;background:#f4f7fb;color:var(--muted);text-transform:none;letter-spacing:0;font-size:12px;padding:7px 8px;border:0;border-bottom:1px solid var(--line);text-align:left}
+.tbl2 td{padding:7px 8px;border:0;border-bottom:1px solid var(--line)}
+.tbl2 tr:nth-child(even){background:transparent}
+.jauge{height:6px;border-radius:4px;background:#e6eaef;margin-top:6px;overflow:hidden}
+.jauge i{display:block;height:100%;width:0;border-radius:4px;transition:width .15s,background .15s}
+.jauge-t{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:15px}
+.gen{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.gen code{background:#f4f7fb;border:1px solid #e1e8f2;border-radius:7px;padding:6px 9px;font-size:13px;user-select:all;word-break:break-all}
+:focus-visible{outline:2px solid #5b8cf5;outline-offset:2px}
+td input.ed:focus-visible{outline:none}
+tbody tr.cliquable:focus-visible,tr.grp:focus-visible{outline:2px solid #5b8cf5;outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+.print-only{display:none}
+.verrou[hidden]{display:none}
+.verrou{position:fixed;inset:0;z-index:120;background:#1f2a37;display:flex;align-items:center;justify-content:center;padding:20px}
+.verrou .boite{background:#fff;border-radius:14px;box-shadow:0 20px 60px #00000055;width:min(440px,100%);padding:26px 26px 22px}
+.verrou h2{margin:0 0 4px;font-size:18px}
+.verrou p{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}
+.verrou .inp{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;outline:none;font-size:15px}
+.verrou .inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px #1d4ed820}
+.verrou .err{color:var(--danger);font-size:13px;min-height:18px;margin-top:8px}
+.verrou .btn{width:100%;justify-content:center;margin-top:10px;padding:10px}
+.verrou .pied{margin-top:14px;font-size:11.5px;color:var(--muted);line-height:1.5;border-top:1px solid var(--line);padding-top:12px}
+.banner[hidden]{display:none}
+.banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff4f4;border-bottom:1px solid #f3d0cc;padding:9px 16px;font-size:13px;color:#8a2f28}
+.btn.save{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.save:hover{background:var(--accent-d)}
+.chip.dirty{background:#fdf0dd;color:var(--warn)}
+.chip.saved{background:#e7f3ec;color:var(--ok)}
+.editbar[hidden]{display:none}
+.editbar{background:#fffaf0;border-bottom:1px solid #f0dfc0;padding:8px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.editbar .hint{color:#8a6a2f;font-size:12px}
+
+/* ---------- tableau ---------- */
+.wrap{flex:1;overflow:auto;padding:16px}
+.tablecard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:auto;max-width:100%}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:760px}
+thead th{position:sticky;top:0;z-index:3;background:var(--head);color:#fff;text-align:left;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;padding:0;border-right:1px solid #33404f;white-space:nowrap}
+thead th:last-child{border-right:0}
+.thin{display:flex;align-items:center;gap:4px;padding:10px 10px}
+.thlabel{cursor:pointer;flex:1;display:flex;align-items:center;gap:5px;min-width:0}
+.thlabel span{overflow:hidden;text-overflow:ellipsis}
+.thlabel .ar{opacity:.45;font-size:10px}
+.thlabel.on .ar{opacity:1;color:#ffd47a}
+.colbtn{background:#ffffff1f;border:0;color:#fff;border-radius:6px;cursor:pointer;padding:2px 5px;line-height:1;opacity:.75}
+.colbtn:hover{opacity:1;background:#ffffff38}
+tbody td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid #eef1f4;vertical-align:middle}
+tbody td:last-child{border-right:0}
+tbody tr:nth-child(even){background:var(--zebra)}
+tbody tr:hover{background:#eef4ff}
+.cell{padding:8px 10px;min-height:34px;display:block;word-break:break-word}
+.cell.num{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;width:46px;min-width:46px}
+.cell a{color:var(--accent);text-decoration:none}
+.cell a:hover{text-decoration:underline}
+td input.ed{width:100%;border:0;background:transparent;padding:8px 10px;outline:none;border-radius:0}
+td input.ed:focus{background:#fff;box-shadow:inset 0 0 0 2px var(--accent)}
+.acts{display:flex;gap:3px;justify-content:center;padding:4px 6px}
+.iconbtn{border:1px solid var(--line);background:#fff;border-radius:6px;width:24px;height:24px;line-height:1;cursor:pointer;color:var(--muted);font-size:12px;display:flex;align-items:center;justify-content:center}
+.iconbtn:hover{background:#f1f4f8;color:var(--ink)}
+.iconbtn.del:hover{background:#fdf1f0;color:var(--danger);border-color:#f0c4c0}
+.empty[hidden]{display:none}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+
+.statusbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 18px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);background:var(--panel)}
+.statusbar b{color:var(--ink)}
+
+/* ---------- popup menu ---------- */
+.popup{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:5px;min-width:210px}
+.popup button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:7px;cursor:pointer}
+.popup button:hover{background:#f1f4f8}
+.popup button[disabled]{opacity:.4;cursor:not-allowed}
+.popup button.danger{color:var(--danger)}
+.popup .sep{height:1px;background:var(--line);margin:4px 2px}
+
+/* ---------- modales ---------- */
+.overlay{position:fixed;inset:0;background:#0d172655;backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.overlay[hidden]{display:none}
+.card{background:#fff;border-radius:14px;box-shadow:0 20px 60px #0d172640;width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+.card-h{padding:14px 18px;font-weight:700;border-bottom:1px solid var(--line)}
+.card-b{padding:16px 18px;overflow:auto}
+.card-f .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+.card-f .btn.ghost:hover{background:#f1f4f8}
+.card-f{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;background:#fafbfc;flex-wrap:wrap}
+.lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:10px 0 4px}
+.lbl:first-child{margin-top:0}
+.inp,select.inp,textarea.inp{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;outline:none;background:#fff}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px #1d4ed820}
+textarea.inp{min-height:150px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;white-space:pre}
+.note{background:#f4f7fb;border:1px solid #e1e8f2;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#44546a;margin-top:12px}
+.note b{color:var(--ink)}
+.err{color:var(--danger);font-size:12.5px;margin-top:8px;min-height:16px}
+.row2{display:flex;gap:10px;flex-wrap:wrap}
+.row2>*{flex:1;min-width:160px}
+
+/* ---------- toast ---------- */
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:#1f2a37;color:#fff;padding:10px 16px;border-radius:999px;box-shadow:var(--shadow);font-size:13px;animation:pop .18s ease}
+.toast.err{background:var(--danger)}
+.toast.ok{background:var(--ok)}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+
+@media (max-width:700px){
+  .topbar{padding:10px 12px}
+  .search input{width:100%}
+  .search{flex:1 1 100%}
+  .wrap{padding:8px}
+  table{min-width:0}
+  thead{display:none}
+  tbody tr{display:block;border-bottom:10px solid var(--bg);padding:4px 0}
+  tbody tr:nth-child(even){background:var(--panel)}
+  tbody td{display:flex;align-items:stretch;border:0;border-bottom:1px solid #f0f2f5;padding:0}
+  tbody td:first-child{display:none}
+  tbody td::before{content:attr(data-label);flex:0 0 36%;font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);padding:9px 6px 9px 10px}
+  tbody td .cell,tbody td input.ed{flex:1;min-width:0}
+  tr.grp{border-bottom:0;padding:0}
+  tr.grp td{display:block}
+  tr.grp td::before{content:none}
+  tbody td.tda::before{content:none}
+  .viewbar .tri-mobile{display:inline-flex;gap:6px;align-items:center}
+  .statusbar span:last-child{display:none}
+}
+@media print{
+  .topbar,.editbar,.viewbar,.statusbar,.banner,.acts,.colbtn,.fbtn,.toasts,.overlay,.verrou,th.tha,td.tda{display:none!important}
+  .print-only{display:block;margin:0 0 10px}
+  .print-only h1{font-size:17px;margin:0}
+  .print-only div{font-size:11px;color:#555}
+  html,body{height:auto;background:#fff;display:block}
+  .wrap{padding:0;overflow:visible}
+  .tablecard{border:0;box-shadow:none;overflow:visible}
+  table{min-width:0;font-size:11px}
+  thead{display:table-header-group}
+  thead th{position:static;background:#1f2a37!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tbody tr{break-inside:avoid;page-break-inside:avoid}
+  tr.grp td{background:#e9eef5!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cell a{color:inherit;text-decoration:none}
+  .thlabel .ar{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="t" id="hTitle">ANNUAIRE</div>
+    <div class="s" id="hSub">Répertoire des personnels</div>
+  </div>
+  <div class="tools">
+    <div class="search"><span class="ic">&#128269;</span><input id="q" type="search" placeholder="Rechercher&hellip;" autocomplete="off" aria-label="Rechercher dans l'annuaire"></div>
+    <span class="chip ro" id="mode">&#128274; Consultation</span>
+    <span class="chip saved" id="savestate">&#10003; Enregistr&eacute;</span>
+    <button class="btn save" id="bSave" title="Enregistrer l'annuaire dans le fichier (Ctrl+S)">&#128190; Enregistrer</button>
+    <button class="btn ghost" id="bLock">&#128273; Mode &eacute;dition</button>
+    <button class="btn ghost" id="bImport2">&#8679; Importer CSV</button>
+    <button class="btn ghost" id="bExport">&#8681; Exporter &#9662;</button>
+    <button class="btn ghost" id="bSet">&#9881; Options</button>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden></div>
+
+<div class="editbar" id="editbar" hidden>
+  <button class="btn primary" id="bAddRow">+ Ajouter une ligne</button>
+  <button class="btn" id="bAddCol">+ Ajouter une colonne</button>
+  <button class="btn" id="bImport">&#8679; Importer un CSV</button>
+  <button class="btn" id="bUndo" title="Annuler (Ctrl+Z)" disabled>&#8630; Annuler</button>
+  <button class="btn" id="bRedo" title="R&eacute;tablir (Ctrl+Y)" disabled>&#8631; R&eacute;tablir</button>
+  <button class="btn" id="bDoublons">Doublons</button>
+  <button class="btn danger" id="bLockOff">&#128274; Verrouiller</button>
+  <span class="hint">Cliquez dans une cellule pour la modifier &mdash; enregistrement automatique. Menu &#8942; sur un en-t&ecirc;te pour g&eacute;rer la colonne.</span>
+</div>
+
+<div class="viewbar" id="viewbar">
+  <span>Regrouper par</span>
+  <select id="vGroupe" aria-label="Regrouper par"></select>
+  <span class="tri-mobile"><span>Trier par</span><select id="vTri" aria-label="Trier par"></select></span>
+  <span class="pastille f" id="vFiltres" hidden title="Cliquer pour effacer tous les filtres"></span>
+  <span class="pastille av" id="vAlertes" hidden title="Cliquer pour afficher les fiches concern&eacute;es"></span>
+  <span class="sp"></span>
+  <span class="pastille" id="vSignature" hidden></span>
+</div>
+
+<div class="wrap">
+  <div class="print-only" id="pHead"><h1></h1><div></div></div>
+  <div class="tablecard">
+    <table id="tbl" aria-label="Fiches de l'annuaire">
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden></div>
+  </div>
+  <div id="listes" hidden></div>
+</div>
+
+<div class="statusbar">
+  <span><b id="sCount">0</b> fiche(s) affich&eacute;e(s) sur <b id="sTotal">0</b></span>
+  <span><b id="sCols">0</b> colonne(s)</span>
+  <span>Derni&egrave;re modification&nbsp;: <b id="sUpd">&mdash;</b></span>
+  <span style="margin-left:auto">Brouillon automatique dans ce navigateur &mdash; <b>Ctrl+S</b> pour écrire les modifications dans le fichier.</span>
+</div>
+
+<div class="verrou" id="verrou" role="dialog" aria-modal="true" aria-label="D&eacute;verrouillage de l'annuaire" hidden>
+  <div class="boite">
+    <h2>Annuaire chiffr&eacute;</h2>
+    <p>Le contenu de ce fichier est chiffr&eacute; (AES-256-GCM). Saisissez votre mot de passe
+       de consultation ou de modification pour l&rsquo;ouvrir.</p>
+    <input class="inp" id="vpw" type="password" autocomplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe de l'annuaire">
+    <div class="err" id="verr" role="alert"></div>
+    <button class="btn primary" id="vgo">D&eacute;verrouiller</button>
+    <div class="pied">Le mot de passe n&rsquo;est enregistr&eacute; nulle part et ne peut pas &ecirc;tre retrouv&eacute;&nbsp;:
+      sans lui, les donn&eacute;es de ce fichier sont d&eacute;finitivement illisibles.</div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" hidden></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- ======================================================================
+     IMPORT MANUEL D UN ANNUAIRE AU FORMAT CSV
+     ======================================================================
+     Collez vos donnees ci-dessous, entre la balise ouvrante et la balise
+     fermante du bloc qui suit ce commentaire, enregistrez ce fichier, puis
+     ouvrez-le dans le navigateur : les fiches seront chargees au demarrage.
+
+     REGLES A RESPECTER
+       1. Premiere ligne = les noms de colonnes. Une colonne absente de
+          l annuaire y est creee automatiquement.
+       2. Une fiche par ligne, valeurs separees par un point-virgule ( ; ).
+          La virgule ou la tabulation fonctionnent aussi, a condition de
+          garder le meme separateur partout.
+       3. Valeur contenant un separateur ou un guillemet : encadrez-la de
+          guillemets doubles et doublez les guillemets internes, ainsi :
+             "Chef, adjoint"      puis      "il a dit ""oui"""
+       4. Les lignes vides et les lignes commencant par # sont ignorees :
+          utilisez # pour vos notes ou pour desactiver une ligne.
+       5. Conservez l encodage UTF-8 pour garder les accents.
+          Bloc-notes : Fichier > Enregistrer sous > Codage : UTF-8.
+       6. N ecrivez jamais la suite de caracteres de fermeture de balise
+          script dans vos donnees : elle couperait le bloc par erreur.
+
+     CE QUI SE PASSE A L OUVERTURE DU FICHIER
+       . annuaire encore vide : les fiches sont importees directement ;
+       . annuaire deja rempli : une fenetre demande s il faut remplacer,
+         ajouter aux fiches existantes, ou ignorer ;
+       . apres l import, enregistrez (Ctrl+S) : les donnees rejoignent la
+         zone automatique en fin de fichier et cette zone-ci est remise a
+         blanc, ce qui evite un second import au prochain demarrage.
+
+     Cette zone est lue a l ouverture sans demander le mot de passe :
+     modifier ce fichier suppose deja d y avoir acces.
+     ====================================================================== -->
+<script id="annuaire-csv" type="text/plain">
+FONCTION;CELLULE;GRADE;Prenom et NOM;NUMERO DE TELEPHONE;ADRESSE E-MAIL
+# Exemple : retirez le # en debut de ligne pour activer la fiche.
+# Chef de groupement;Commandement;Colonel;Marc LEBRUN;01 44 55 66 01;marc.lebrun@exemple.fr
+</script>
+
+<!-- ======================================================================
+     ZONE AUTOMATIQUE  .  NE PAS MODIFIER A LA MAIN
+     Les fiches enregistrees sont ecrites ci-dessous par l application
+     (bouton Enregistrer ou Ctrl+S). Pour saisir des donnees a la main,
+     utilisez la zone d IMPORT MANUEL situee juste au-dessus.
+     ====================================================================== -->
+<script id="annuaire-data" type="application/json">null</script>
+
+<script>
+"use strict";
+/* ============================================================
+   ANNUAIRE INTERACTIF - fichier autonome
+   Donnees : localStorage du navigateur (cle "annuaire.v1")
+   ============================================================ */
+
+/* ---------- utilitaires ---------- */
+var $ = function(s){ return document.querySelector(s); };
+function uid(){ return Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4); }
+function norm(s){ return (s==null?'':String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function fmtDate(ts){
+  if(!ts) return '—';
+  try{ return new Date(ts).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){ return '—'; }
+}
+function isEmail(v){ return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v||'').trim()); }
+function isPhone(v){ var t=(v||'').trim(); return t.length>=6 && /^[+()\d][\d\s().\-\/]+$/.test(t); }
+function toast(msg,kind,duree){
+  var t=document.createElement('div'); t.className='toast '+(kind||''); t.textContent=msg;
+  t.setAttribute('role',kind==='err'?'alert':'status');
+  $('#toasts').appendChild(t);
+  // un message d'erreur ou un message long reste plus longtemps a l'ecran
+  var ms=duree||(kind==='err'?6500:Math.max(2600,Math.min(8000,String(msg).length*55)));
+  setTimeout(function(){ t.style.transition='opacity .3s'; t.style.opacity='0'; setTimeout(function(){t.remove();},320); },ms);
+}
+
+/* ---------- filet de securite : aucune erreur ne doit rester muette ---------- */
+var derniereErreur=0;
+function signalerErreur(detail){
+  detail=String(detail||'');
+  if(!detail || detail==='Script error.' || /ResizeObserver/.test(detail)) return;   // bruits sans consequence
+  var maintenant=Date.now();
+  if(maintenant-derniereErreur<8000) return;                                        // pas d'avalanche
+  derniereErreur=maintenant;
+  try{
+    toast('Erreur inattendue : '+detail.slice(0,140)+'. Vos données sont toujours en mémoire : '+
+          'enregistrez (Ctrl+S) ou exportez une sauvegarde depuis les Options.','err',12000);
+  }catch(e){}
+}
+window.addEventListener('error',function(e){ signalerErreur(e && e.message); });
+window.addEventListener('unhandledrejection',function(e){
+  var r=e && e.reason; signalerErreur(r && r.message ? r.message : r);
+});
+
+/* ---------- modales (alert/confirm/prompt natifs indisponibles en cadre) ---------- */
+var overlay=$('#overlay');
+function focusInitial(el){
+  /* Focus immediat, jamais differe : un focus pose avec retard peut reprendre le curseur
+     alors que l'on tape deja dans un autre champ, et la saisie part au mauvais endroit. */
+  if(!el) return;
+  try{ el.focus({preventScroll:true}); if(el.select && el.type!=='password') el.select(); }catch(e){}
+}
+var focusAvantModale=null;
+function closeModal(){
+  var etaitOuverte=!overlay.hidden;
+  overlay.hidden=true; overlay.innerHTML='';
+  if(etaitOuverte && focusAvantModale && document.contains(focusAvantModale)){
+    try{ focusAvantModale.focus({preventScroll:true}); }catch(e){}
+  }
+  focusAvantModale=null;
+}
+function openModal(opt){
+  if(overlay.hidden) focusAvantModale=document.activeElement;
+  overlay.innerHTML='';
+  var card=document.createElement('div'); card.className='card';
+  card.setAttribute('role','dialog'); card.setAttribute('aria-modal','true'); card.setAttribute('aria-labelledby','titreModale');
+  var h=document.createElement('div'); h.className='card-h'; h.id='titreModale'; h.textContent=opt.title||'';
+  var b=document.createElement('div'); b.className='card-b';
+  var f=document.createElement('div'); f.className='card-f';
+  card.appendChild(h); card.appendChild(b); card.appendChild(f);
+  overlay.appendChild(card); overlay.hidden=false;
+  if(opt.build) opt.build(b);
+  (opt.actions||[]).forEach(function(a){
+    var btn=document.createElement('button'); btn.className='btn '+(a.cls||''); btn.innerHTML=a.label;
+    btn.onclick=function(){ a.onClick(b,card,btn); };
+    f.appendChild(btn);
+  });
+  if(opt.after) opt.after(b);
+  // chaque champ recoit le nom de l'etiquette qui le precede (lecteurs d'ecran)
+  Array.prototype.forEach.call(b.querySelectorAll('label.lbl'),function(l,k){
+    var champ=l.nextElementSibling;
+    if(champ && /^(INPUT|SELECT|TEXTAREA)$/.test(champ.tagName) && !champ.getAttribute('aria-label')){
+      if(!l.id) l.id='etq'+k+'x'+(Date.now()%100000);
+      champ.setAttribute('aria-labelledby',l.id);
+    }
+  });
+  if(!card.contains(document.activeElement)){
+    var cible=card.querySelector('.card-b input:not([disabled]):not([type=file]), .card-b textarea, .card-b select')
+           || card.querySelector('.card-f .primary') || card.querySelector('.card-f button');
+    if(cible){ try{ cible.focus({preventScroll:true}); }catch(e){} }
+  }
+  return b;
+}
+overlay.addEventListener('click',function(e){ if(e.target===overlay) closeModal(); });
+overlay.addEventListener('keydown',function(e){
+  // la touche Tab tourne a l'interieur de la fenetre au lieu de filer derriere elle
+  if(e.key!=='Tab') return;
+  var f=Array.prototype.filter.call(
+    overlay.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]'),
+    function(el){ return !el.disabled && el.offsetParent!==null; });
+  if(!f.length) return;
+  var premier=f[0], dernier=f[f.length-1];
+  if(e.shiftKey && document.activeElement===premier){ e.preventDefault(); dernier.focus(); }
+  else if(!e.shiftKey && document.activeElement===dernier){ e.preventDefault(); premier.focus(); }
+});
+document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closeModal(); hidePopup(); } });
+
+function askText(title,label,value,opt){
+  opt=opt||{};
+  return new Promise(function(res){
+    openModal({
+      title:title,
+      build:function(b){
+        var l=document.createElement('label'); l.className='lbl'; l.textContent=label;
+        var i=document.createElement('input'); i.className='inp'; i.type=opt.type||'text'; i.value=value||'';
+        if(opt.placeholder) i.placeholder=opt.placeholder;
+        b.appendChild(l); b.appendChild(i);
+        if(opt.note){ var n=document.createElement('div'); n.className='note'; n.innerHTML=opt.note; b.appendChild(n); }
+        i.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); var v=i.value.trim(); closeModal(); res(v); } });
+        focusInitial(i);
+      },
+      actions:[
+        {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); res(null); }},
+        {label:opt.ok||'Valider',cls:'primary',onClick:function(b){ var v=b.querySelector('input').value.trim(); closeModal(); res(v); }}
+      ]
+    });
+  });
+}
+function askConfirm(title,msg,okLabel,danger){
+  return new Promise(function(res){
+    openModal({
+      title:title,
+      build:function(b){ var p=document.createElement('div'); p.innerHTML=msg; b.appendChild(p); },
+      actions:[
+        {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); res(false); }},
+        {label:okLabel||'Confirmer',cls:danger?'danger':'primary',onClick:function(){ closeModal(); res(true); }}
+      ]
+    });
+  });
+}
+
+/* ---------- popup menu ---------- */
+var popup=null;
+function hidePopup(){ if(popup){ popup.remove(); popup=null; } }
+function showPopup(anchor,items){
+  hidePopup();
+  popup=document.createElement('div'); popup.className='popup'; popup.setAttribute('role','menu');
+  items.forEach(function(it){
+    if(it.sep){ var s=document.createElement('div'); s.className='sep'; popup.appendChild(s); return; }
+    var b=document.createElement('button'); b.textContent=it.t; if(it.cls) b.className=it.cls;
+    b.setAttribute('role','menuitem');
+    if(it.dis) b.disabled=true;
+    b.onclick=function(){ hidePopup(); try{ anchor.focus({preventScroll:true}); }catch(e){} it.f(); };
+    popup.appendChild(b);
+  });
+  popup.addEventListener('keydown',function(e){
+    if(e.key!=='ArrowDown' && e.key!=='ArrowUp') return;
+    e.preventDefault();
+    var actifs=Array.prototype.filter.call(popup.querySelectorAll('button'),function(x){ return !x.disabled; });
+    var i=actifs.indexOf(document.activeElement);
+    i=(i+(e.key==='ArrowDown'?1:actifs.length-1))%actifs.length;
+    if(actifs[i]) actifs[i].focus();
+  });
+  document.body.appendChild(popup);
+  var premierItem=popup.querySelector('button:not([disabled])'); if(premierItem){ try{ premierItem.focus(); }catch(e){} }
+  var r=anchor.getBoundingClientRect(), pr=popup.getBoundingClientRect();
+  var left=Math.min(r.left, window.innerWidth-pr.width-10);
+  var top=r.bottom+6; if(top+pr.height>window.innerHeight-10) top=Math.max(10,r.top-pr.height-6);
+  popup.style.left=Math.max(8,left)+'px'; popup.style.top=top+'px';
+  setTimeout(function(){
+    document.addEventListener('mousedown',onOut,{once:true});
+  },0);
+  function onOut(e){ if(popup && !popup.contains(e.target)) hidePopup(); else if(popup) setTimeout(function(){document.addEventListener('mousedown',onOut,{once:true});},0); }
+}
+window.addEventListener('resize',hidePopup);
+$('.wrap').addEventListener('scroll',hidePopup);
+
+/* ---------- mot de passe (PBKDF2-SHA256 + sel) ---------- */
+function randHex(n){
+  var a=new Uint8Array(n);
+  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for(var i=0;i<n;i++) a[i]=Math.floor(Math.random()*256);
+  return Array.prototype.map.call(a,function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+}
+function hexToBytes(h){ var a=new Uint8Array(h.length/2); for(var i=0;i<a.length;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
+function bytesToHex(b){ return Array.prototype.map.call(b,function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); }
+function weakHash(str){ var h=5381,i; for(i=0;i<str.length;i++){ h=((h*33)^str.charCodeAt(i))>>>0; } var g=h; for(i=0;i<5000;i++){ g=((g*33)^(i^h))>>>0; } return 'w'+h.toString(16)+g.toString(16); }
+async function hashPwd(pwd,salt){
+  try{
+    if(window.crypto && crypto.subtle && crypto.subtle.importKey){
+      var enc=new TextEncoder();
+      var key=await crypto.subtle.importKey('raw',enc.encode(pwd),{name:'PBKDF2'},false,['deriveBits']);
+      var bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:hexToBytes(salt),iterations:120000,hash:'SHA-256'},key,256);
+      return 'p1:'+bytesToHex(new Uint8Array(bits));
+    }
+  }catch(e){}
+  return 'f1:'+weakHash(salt+'|'+pwd);
+}
+
+/* ---------- etat ---------- */
+var LS='annuaire.v2';
+var FILE_DATA=null;
+try{
+  var _tag=document.getElementById('annuaire-data');
+  if(_tag && _tag.textContent.trim() && _tag.textContent.trim()!=='null') FILE_DATA=JSON.parse(_tag.textContent);
+}catch(e){ FILE_DATA=null; }
+var BASE_COLS=['FONCTION','CELLULE','GRADE','Prénom et NOM','NUMÉRO DE TÉLÉPHONE','ADRESSE E-MAIL'];
+var state, editMode=false, sort={col:null,dir:'asc'}, lockTimer=null, AUTOLOCK=15*60*1000;
+
+function fresh(nbLignes){
+  var cols=BASE_COLS.map(function(n){ return colonnePropre({name:n}); });
+  var rows=[]; var total=(nbLignes===undefined?3:nbLignes);
+  for(var i=0;i<total;i++){ rows.push(newRow(cols)); }
+  return {v:2,docId:uid()+uid(),title:'ANNUAIRE',subtitle:'Répertoire des personnels',sep:';',columns:cols,rows:rows,auth:null,updated:Date.now(),savedAt:0};
+}
+function newRow(cols){ var d={}; (cols||state.columns).forEach(function(c){ d[c.id]=''; }); return {id:uid(),data:d}; }
+function save(){
+  viderIndexRecherche();
+  var courant=contenuClair();
+  if(dernierEtat!==null && courant!==dernierEtat && !enRestauration){
+    pileAnnuler.push(dernierEtat);
+    if(pileAnnuler.length>50) pileAnnuler.shift();
+    var poids=0; for(var z=0;z<pileAnnuler.length;z++) poids+=pileAnnuler[z].length;
+    while(pileAnnuler.length>1 && poids>40e6){ poids-=pileAnnuler.shift().length; }
+    pileRetablir=[];
+  }
+  dernierEtat=courant;
+  state.updated=Date.now();
+  draftWrite();
+  $('#sUpd').textContent=fmtDate(state.updated);
+  updateSaveUi();
+  majAnnulation();
+}
+function draftWrite(){
+  try{
+    if(estChiffre() && cleDonnees){
+      // le brouillon local est chiffré avec la même clé que le fichier
+      var instantane=contenuClair(), marque=state.updated, id=state.docId;
+      chiffrerTexte(instantane, cleDonnees).then(function(bloc){
+        try{
+          localStorage.setItem(LS+':'+id, JSON.stringify(
+            {chiffre:true, docId:id, updated:marque, iv:bloc.iv, donnees:bloc.donnees}));
+          brouillonEnPanne=false;
+        }catch(e){ signalerBrouillonEnPanne(); }
+      }).catch(function(){});
+      return;
+    }
+    var leger={}; Object.keys(state).forEach(function(k){ if(k!=='historique') leger[k]=state[k]; });
+    localStorage.setItem(LS+':'+state.docId,JSON.stringify(leger));
+    brouillonEnPanne=false;
+  }catch(e){ signalerBrouillonEnPanne(); }
+}
+var brouillonEnPanne=false, brouillonSignale=false;
+function signalerBrouillonEnPanne(){
+  /* stockage du navigateur plein ou interdit : le filet de securite ne fonctionne plus */
+  brouillonEnPanne=true;
+  try{ localStorage.removeItem(LS+':'+state.docId); }catch(e){}     // pas de brouillon perime
+  if(!brouillonSignale){
+    brouillonSignale=true;
+    toast('Brouillon automatique indisponible (annuaire trop volumineux pour le navigateur) : enregistrez souvent avec Ctrl+S','err');
+  }
+  updateSaveUi();
+}
+function isDirty(){ return (state.updated||0)>(state.savedAt||0); }
+function updateSaveUi(){
+  var el=$('#savestate'); if(!el) return;
+  if(isDirty()){
+    el.className='chip dirty';
+    el.innerHTML=brouillonEnPanne ? '&#9679; Non enregistré, sans brouillon' : '&#9679; Non enregistré';
+    el.title=brouillonEnPanne
+      ? 'Modifications en mémoire uniquement : le brouillon du navigateur est indisponible. Enregistrez avec Ctrl+S.'
+      : 'Modifications présentes dans le navigateur mais pas encore écrites dans le fichier';
+  }
+  else { el.className='chip saved'; el.innerHTML='&#10003; Enregistré'; el.title='Le fichier contient les dernières modifications'; }
+}
+function markSaved(){
+  if(enAttente){
+    state.historique=enAttente.h; contenuFichier=enAttente.c;
+    if(enAttente.p && enAttente.p.enc){
+      paquetOrigine=enAttente.p;
+      if(enAttente.p.enc.signature){
+        empreinteCle(enAttente.p.enc.signature.pub).then(function(e){
+          memoriserEmpreinte(state.docId,e); etatSignature={statut:'valide',empreinte:e}; majSignature();
+        });
+      }
+    }
+    enAttente=null;
+  }
+  state.savedAt=state.updated||Date.now(); draftWrite(); updateSaveUi(); hideBanner();
+}
+function readLS(key){
+  try{ var raw=localStorage.getItem(key); if(!raw) return null; var o=JSON.parse(raw); return (o&&o.columns&&o.rows)?o:null; }catch(e){ return null; }
+}
+function normalize(o){
+  o.title=texteSur(o.title,'')||'ANNUAIRE'; o.subtitle=texteSur(o.subtitle,'');
+  o.sep=(o.sep===','||o.sep==='\t')?o.sep:';';
+  o.docId=idSur(o.docId)||(uid()+uid());
+  o.updated=Number(o.updated)||Date.now(); o.savedAt=Number(o.savedAt)||0;
+  var propre=tableauPropre(o.columns,o.rows);
+  o.columns=propre.columns; o.rows=propre.rows;
+  return o;
+}
+var draftPending=false;
+function load(){
+  if(FILE_DATA && FILE_DATA.enc){
+    // document chiffré : rien n'est chargé tant que le mot de passe n'est pas donné
+    var vide=fresh(0);
+    vide.docId=FILE_DATA.docId||vide.docId;
+    vide.updated=FILE_DATA.updated||Date.now();
+    vide.savedAt=vide.updated;
+    return vide;
+  }
+  var emb=(FILE_DATA&&FILE_DATA.columns&&FILE_DATA.rows)?normalize(FILE_DATA):null;
+  var draft=null;
+  if(emb){
+    draft=readLS(LS+':'+emb.docId);
+    if(!draft){ var g=readLS(LS); if(g && g.docId===emb.docId) draft=g; }
+  }else{
+    draft=readLS(LS)||readLS('annuaire.v1');
+  }
+  if(draft) draft=normalize(draft);
+  if(emb){
+    if(!Array.isArray(emb.historique)) emb.historique=[];
+    contenuFichier=JSON.stringify({title:emb.title, subtitle:emb.subtitle, sep:emb.sep,
+                                   columns:emb.columns, rows:emb.rows});
+  }
+  if(emb && draft && (draft.updated||0)>(emb.updated||0)){
+    draftPending=true; draft.savedAt=emb.updated||0; draft.historique=emb.historique; return draft;
+  }
+  if(emb){ emb.savedAt=emb.updated; return emb; }
+  if(draft) return draft;
+  return fresh();
+}
+
+/* ---------- types de colonnes ---------- */
+var TYPES={texte:'Texte libre', liste:'Liste de valeurs', email:'Adresse e-mail', tel:'Téléphone'};
+function typeParDefaut(nom){
+  var n=norm(nom);
+  if(/mail|courriel/.test(n)) return 'email';
+  if(/\b(tel|telephone|portable|mobile|fax)\b/.test(n)) return 'tel';
+  if(/\b(cellule|grade|service|unite|categorie|statut|site)\b/.test(n)) return 'liste';
+  return 'texte';
+}
+function idSur(id){
+  /* un identifiant sert de cle d'objet et d'attribut HTML : on n'accepte que des formes inoffensives */
+  return (typeof id==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(id) &&
+          id!=='__proto__' && id!=='constructor' && id!=='prototype') ? id : null;
+}
+function colonnePropre(c){
+  var nom=(c.name==null?'':String(c.name)).replace(/[\r\n\t]+/g,' ').trim().slice(0,200);
+  var o={id:idSur(c.id)||uid(), name:nom||'COLONNE'};
+  o.type=(typeof c.type==='string' && TYPES.hasOwnProperty(c.type))?c.type:typeParDefaut(o.name);
+  if(Array.isArray(c.choix) && c.choix.length) o.choix=c.choix.map(function(v){ return String(v); });
+  return o;
+}
+function tableauPropre(colonnes,lignes){
+  /* Rend un tableau sain quoi qu'on lui donne : identifiants uniques et inoffensifs,
+     valeurs toujours textuelles, aucune cle etrangere aux colonnes. */
+  var vuesC=Object.create(null), cols=[];
+  (Array.isArray(colonnes)?colonnes:[]).forEach(function(c){
+    if(!c || typeof c!=='object') return;
+    var o=colonnePropre(c);
+    if(vuesC[o.id]) o.id=uid();
+    vuesC[o.id]=true; cols.push(o);
+  });
+  if(!cols.length) cols=BASE_COLS.map(function(nom){ return colonnePropre({name:nom}); });
+  var vuesL=Object.create(null), rows=[], possede=Object.prototype.hasOwnProperty;
+  (Array.isArray(lignes)?lignes:[]).forEach(function(r){
+    if(!r || typeof r!=='object') return;
+    var source=(r.data && typeof r.data==='object')?r.data:r, d={};
+    cols.forEach(function(c){
+      var v=possede.call(source,c.id)?source[c.id]:'';
+      d[c.id]=(v==null || typeof v==='object')?'':String(v);
+    });
+    var id=idSur(r.id)||uid();
+    while(vuesL[id]) id=uid();
+    vuesL[id]=true; rows.push({id:id,data:d});
+  });
+  return {columns:cols, rows:rows};
+}
+function texteSur(v,defaut){ return (v==null || typeof v==='object') ? defaut : String(v); }
+function colonneParId(id){
+  for(var i=0;i<state.columns.length;i++) if(state.columns[i].id===id) return state.columns[i];
+  return null;
+}
+function valeurInvalide(c,v){
+  v=(v||'').trim(); if(!v) return false;
+  if(c.type==='email') return !isEmail(v);
+  if(c.type==='tel') return !isPhone(v);
+  return false;
+}
+function ligneEnAlerte(r){
+  return state.columns.some(function(c){ return valeurInvalide(c,r.data[c.id]); });
+}
+function formaterTel(v){
+  var t=(v||'').trim(); if(!t) return t;
+  var ch=t.replace(/[^\d+]/g,'');
+  if(/^0\d{9}$/.test(ch)) return ch.replace(/(\d\d)(?=\d)/g,'$1 ');
+  if(/^0033\d{9}$/.test(ch)) ch='+'+ch.slice(2);
+  if(/^\+33\d{9}$/.test(ch)) return '+33 '+ch.charAt(3)+' '+ch.slice(4).replace(/(\d\d)(?=\d)/g,'$1 ');
+  return t;
+}
+
+/* ---------- etat de la vue : filtres, regroupement ---------- */
+var filtres={};             // {idColonne: {valeur:true}} ; absent = colonne non filtree
+var groupe=null;            // idColonne de regroupement, ou null
+var replis=Object.create(null);   // groupes replies
+var alerteSeulement=false;  // n'afficher que les fiches a verifier
+function cleValeur(v){ return (v==null?'':String(v)).trim(); }
+function colonnesFiltrees(){
+  return Object.keys(filtres).filter(function(k){ return filtres[k] && colonneParId(k); });
+}
+function effacerFiltres(){ filtres={}; alerteSeulement=false; render(); }
+
+/* ---------- comparaison et recherche rapides ---------- */
+var COLLATEUR=(window.Intl && Intl.Collator) ? new Intl.Collator('fr',{numeric:true,sensitivity:'base'}) : null;
+function comparer(a,b){
+  return COLLATEUR ? COLLATEUR.compare(a,b) : a.localeCompare(b,'fr',{numeric:true,sensitivity:'base'});
+}
+/* texte de recherche de chaque fiche, calcule une fois puis reutilise a chaque frappe */
+var indexRecherche=new WeakMap();
+function texteRecherche(r){
+  var t=indexRecherche.get(r);
+  if(t===undefined){
+    t=state.columns.map(function(c){ return norm(r.data[c.id]); }).join('\u0001');
+    indexRecherche.set(r,t);
+  }
+  return t;
+}
+function viderIndexRecherche(){ indexRecherche=new WeakMap(); }
+
+/* ---------- rendu ---------- */
+function visibleRows(){
+  var q=norm($('#q').value.trim());
+  var rows=state.rows;
+  if(q){
+    rows=rows.filter(function(r){ return texteRecherche(r).indexOf(q)>=0; });
+  }
+  var actifs=colonnesFiltrees();
+  if(actifs.length){
+    rows=rows.filter(function(r){
+      return actifs.every(function(k){ return filtres[k][cleValeur(r.data[k])]===true; });
+    });
+  }
+  if(alerteSeulement) rows=rows.filter(ligneEnAlerte);
+  if(sort.col){
+    var cid=sort.col, k=(sort.dir==='asc'?1:-1);
+    var cles=rows.map(function(r){ return {r:r, v:(r.data[cid]||'').trim()}; });
+    cles.sort(function(a,b){
+      if(!a.v && b.v) return 1; if(a.v && !b.v) return -1;
+      return comparer(a.v,b.v)*k;
+    });
+    rows=cles.map(function(x){ return x.r; });
+  }
+  return rows;
+}
+
+function renderHead(){
+  var tr=$('#thead'); tr.innerHTML='';
+  var th0=document.createElement('th'); th0.style.width='46px';
+  th0.innerHTML='<div class="thin"><span style="opacity:.6">N&deg;</span></div>'; tr.appendChild(th0);
+
+  state.columns.forEach(function(c,i){
+    var th=document.createElement('th'); th.setAttribute('scope','col');
+    th.setAttribute('aria-sort', sort.col===c.id ? (sort.dir==='asc'?'ascending':'descending') : 'none');
+    var wrap=document.createElement('div'); wrap.className='thin';
+    var lab=document.createElement('div'); lab.className='thlabel'+(sort.col===c.id?' on':'');
+    lab.tabIndex=0; lab.setAttribute('role','button'); lab.setAttribute('aria-label','Trier par '+c.name);
+    lab.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); lab.click(); } };
+    var sp=document.createElement('span'); sp.textContent=c.name;
+    var ar=document.createElement('i'); ar.className='ar';
+    ar.textContent = sort.col===c.id ? (sort.dir==='asc'?'▲':'▼') : '▽';
+    lab.appendChild(sp); lab.appendChild(ar);
+    lab.title='Trier par '+c.name;
+    lab.onclick=function(){
+      if(sort.col===c.id) sort.dir=(sort.dir==='asc'?'desc':'asc');
+      else { sort.col=c.id; sort.dir='asc'; }
+      vueChangee=true; render();
+    };
+    wrap.appendChild(lab);
+    var fb=document.createElement('button'); fb.className='fbtn'+(filtres[c.id]?' on':'');
+    fb.innerHTML='&#9660;'; fb.title='Filtrer sur '+c.name; fb.dataset.cid=c.id;
+    fb.setAttribute('aria-label','Filtrer sur '+c.name+(filtres[c.id]?' (filtre actif)':''));
+    fb.onclick=function(e){ e.stopPropagation(); ouvrirFiltre(c,fb); };
+    wrap.appendChild(fb);
+    if(editMode){
+      var mb=document.createElement('button'); mb.className='colbtn'; mb.innerHTML='&#8942;'; mb.title='Options de la colonne';
+      mb.setAttribute('aria-label','Options de la colonne '+c.name);
+      mb.onclick=function(e){ e.stopPropagation(); colMenu(i,mb); };
+      wrap.appendChild(mb);
+    }
+    th.appendChild(wrap); tr.appendChild(th);
+  });
+
+  if(editMode){
+    var tha=document.createElement('th'); tha.className='tha'; tha.style.width='92px';
+    tha.innerHTML='<div class="thin"><span style="opacity:.6">ACTIONS</span></div>';
+    tr.appendChild(tha);
+  }
+}
+
+function ligneDom(r,numero){
+  var tr=document.createElement('tr'); tr.dataset.rid=r.id;
+  var td0=document.createElement('td');
+  var n=document.createElement('span'); n.className='cell num'; n.textContent=numero;
+  td0.appendChild(n); tr.appendChild(td0);
+
+  state.columns.forEach(function(c){
+    var td=document.createElement('td'); td.setAttribute('data-label',c.name);
+    var v=r.data[c.id]||'';
+    var mauvais=valeurInvalide(c,v);
+    if(editMode){
+      var inp=document.createElement('input');
+      inp.className='ed'+(mauvais?' invalide':''); inp.value=v; inp.dataset.rid=r.id; inp.dataset.cid=c.id;
+      inp.setAttribute('aria-label',c.name);
+      if(c.type==='liste') inp.setAttribute('list','dl-'+c.id);
+      if(c.type==='email') inp.setAttribute('inputmode','email');
+      if(c.type==='tel') inp.setAttribute('inputmode','tel');
+      if(mauvais) inp.title=(c.type==='email'?'Adresse e-mail mal formée':'Numéro de téléphone à vérifier');
+      td.appendChild(inp);
+    }else{
+      var s=document.createElement('span'); s.className='cell'+(mauvais?' invalide':'');
+      if(mauvais) s.title=(c.type==='email'?'Adresse e-mail mal formée':'Numéro de téléphone à vérifier');
+      if(isEmail(v)){ var a=document.createElement('a'); a.href='mailto:'+v; a.textContent=v; s.appendChild(a); }
+      else if(isPhone(v)){ var a2=document.createElement('a'); a2.href='tel:'+v.replace(/[^\d+]/g,''); a2.textContent=v; s.appendChild(a2); }
+      else s.textContent=v;
+      td.appendChild(s);
+    }
+    tr.appendChild(td);
+  });
+
+  if(editMode){
+    var tda=document.createElement('td'); tda.className='tda';
+    var box=document.createElement('div'); box.className='acts';
+    box.appendChild(iconBtn('▲','Monter',function(){ moveRow(r.id,-1); }));
+    box.appendChild(iconBtn('▼','Descendre',function(){ moveRow(r.id,1); }));
+    box.appendChild(iconBtn('✕','Supprimer la ligne',function(){ delRow(r.id); },'del'));
+    tda.appendChild(box); tr.appendChild(tda);
+  }else{
+    tr.className='cliquable'; tr.tabIndex=(numero===1?0:-1);
+    tr.setAttribute('aria-label','Fiche '+numero+' : '+resumeLigne(r)+'. Entrée pour ouvrir.');
+    tr.addEventListener('click',function(e){
+      if(e.target.closest('a')) return;                 // un lien garde son comportement
+      if(String(window.getSelection())) return;         // ne pas gener une selection de texte
+      ouvrirFiche(r.id);
+    });
+  }
+  return tr;
+}
+
+/* Le tableau est construit par lots : seules les premieres fiches sont creees,
+   les suivantes arrivent quand on approche du bas. Un annuaire de 30 000 fiches
+   s'affiche ainsi aussi vite qu'un annuaire de 300. */
+var LOT=250, fileRendu=[], curseurRendu=0, vueChangee=false, guetteur=null;
+function ligneGroupe(it){
+  var trg=document.createElement('tr'); trg.className='grp';
+  var td=document.createElement('td'); td.colSpan=state.columns.length+1+(editMode?1:0);
+  td.appendChild(document.createTextNode((it.plie?'▸ ':'▾ ')+(it.g||'(non renseigné)')));
+  var cnt=document.createElement('span'); cnt.className='cnt';
+  cnt.textContent=it.n+' fiche'+(it.n>1?'s':'');
+  td.appendChild(cnt); trg.appendChild(td);
+  trg.tabIndex=0; trg.setAttribute('role','button'); trg.setAttribute('aria-expanded',it.plie?'false':'true');
+  trg.onclick=function(){ replis[it.g]=!it.plie; renderBody(true); };
+  trg.onkeydown=function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); trg.click(); } };
+  return trg;
+}
+function rendreSuite(tout,jusqua){
+  var tb=$('#tbody');
+  var ancienne=tb.querySelector('tr.suite'); if(ancienne) ancienne.remove();
+  if(guetteur){ guetteur.disconnect(); guetteur=null; }
+  var fin=tout ? fileRendu.length : Math.min(fileRendu.length, Math.max(curseurRendu+LOT, jusqua||0));
+  var frag=document.createDocumentFragment();
+  for(;curseurRendu<fin;curseurRendu++){
+    var it=fileRendu[curseurRendu];
+    frag.appendChild(it.r ? ligneDom(it.r,it.num) : ligneGroupe(it));
+  }
+  tb.appendChild(frag);
+  if(curseurRendu<fileRendu.length){
+    var reste=fileRendu.length-curseurRendu;
+    var tr=document.createElement('tr'); tr.className='suite';
+    var td=document.createElement('td'); td.colSpan=state.columns.length+1+(editMode?1:0);
+    var b=document.createElement('button'); b.className='btn sm';
+    b.textContent='Afficher la suite ('+reste+' ligne'+(reste>1?'s':'')+' restante'+(reste>1?'s':'')+')';
+    b.onclick=function(){ rendreSuite(); };
+    td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+    if(window.IntersectionObserver){
+      guetteur=new IntersectionObserver(function(entrees){
+        if(entrees.some(function(e){ return e.isIntersecting; })) rendreSuite();
+      },{rootMargin:'700px 0px'});
+      guetteur.observe(tr);
+    }
+  }
+}
+function toutRendre(){ if(curseurRendu<fileRendu.length) rendreSuite(true); }
+
+function renderBody(garderProfondeur){
+  var tb=$('#tbody');
+  var profondeur=garderProfondeur ? Math.max(LOT,curseurRendu) : LOT;
+  tb.innerHTML='';
+  if(guetteur){ guetteur.disconnect(); guetteur=null; }
+  var rows=visibleRows();
+  var colG=groupe?colonneParId(groupe):null;
+  if(!colG) groupe=null;
+  fileRendu=[]; curseurRendu=0;
+  var numero=0;
+
+  if(colG){
+    var ordre=[], paquets=Object.create(null);
+    rows.forEach(function(r){
+      var k=cleValeur(r.data[colG.id]);
+      if(!paquets[k]){ paquets[k]=[]; ordre.push(k); }
+      paquets[k].push(r);
+    });
+    ordre.sort(function(a,b){
+      if(!a && b) return 1; if(a && !b) return -1;
+      return comparer(a,b);
+    });
+    ordre.forEach(function(k){
+      var plie=(replis[k]===true);
+      fileRendu.push({g:k, n:paquets[k].length, plie:plie});
+      if(plie) numero+=paquets[k].length;
+      else paquets[k].forEach(function(r){ fileRendu.push({r:r, num:++numero}); });
+    });
+  }else{
+    rows.forEach(function(r){ fileRendu.push({r:r, num:++numero}); });
+  }
+  rendreSuite(false,profondeur);
+
+  var tot=state.rows.length;
+  $('#sCount').textContent=rows.length; $('#sTotal').textContent=tot; $('#sCols').textContent=state.columns.length;
+  var e=$('#empty');
+  if(rows.length===0){
+    e.hidden=false;
+    e.innerHTML = tot===0 ? 'Annuaire vide. Passez en <b>mode édition</b> pour ajouter des lignes.'
+                          : 'Aucune fiche ne correspond à la recherche ou aux filtres.';
+  } else e.hidden=true;
+  majPastilles();
+}
+function iconBtn(txt,title,fn,cls){
+  var b=document.createElement('button'); b.className='iconbtn '+(cls||''); b.innerHTML=txt; b.title=title;
+  b.setAttribute('aria-label',title); b.onclick=fn; return b;
+}
+
+/* listes de suggestions des colonnes de type « liste » */
+function valeursDistinctes(cid){
+  var m=Object.create(null);
+  state.rows.forEach(function(r){ var k=cleValeur(r.data[cid]); m[k]=(m[k]||0)+1; });
+  return m;
+}
+function majListes(){
+  var zone=$('#listes'); if(!zone) return;
+  zone.innerHTML='';
+  if(!editMode) return;
+  state.columns.forEach(function(c){
+    if(c.type!=='liste') return;
+    var m=valeursDistinctes(c.id);
+    (c.choix||[]).forEach(function(v){ if(!(v in m)) m[v]=0; });
+    var dl=document.createElement('datalist'); dl.id='dl-'+c.id;
+    Object.keys(m).filter(Boolean).sort(function(a,b){ return a.localeCompare(b,'fr',{sensitivity:'base'}); })
+      .forEach(function(v){ var o=document.createElement('option'); o.value=v; dl.appendChild(o); });
+    zone.appendChild(dl);
+  });
+}
+
+/* barre de vue : regroupement, tri (mobile), pastilles */
+function majVue(){
+  var g=$('#vGroupe'), t=$('#vTri'); if(!g||!t) return;
+  g.innerHTML=''; t.innerHTML='';
+  var o0=document.createElement('option'); o0.value=''; o0.textContent='(aucun)'; g.appendChild(o0);
+  var t0=document.createElement('option'); t0.value=''; t0.textContent='(ordre de saisie)'; t.appendChild(t0);
+  state.columns.forEach(function(c){
+    var o=document.createElement('option'); o.value=c.id; o.textContent=c.name; g.appendChild(o);
+    var o2=document.createElement('option'); o2.value=c.id; o2.textContent=c.name; t.appendChild(o2);
+  });
+  g.value=groupe||''; t.value=sort.col||'';
+}
+function majPastilles(){
+  var f=$('#vFiltres'), a=$('#vAlertes'); if(!f||!a) return;
+  var nb=colonnesFiltrees().length;
+  if(nb){ f.hidden=false; f.textContent=nb+' filtre'+(nb>1?'s':'')+' actif'+(nb>1?'s':'')+'  ✕'; }
+  else f.hidden=true;
+  var alertes=0;
+  state.rows.forEach(function(r){ if(ligneEnAlerte(r)) alertes++; });
+  if(alertes || alerteSeulement){
+    a.hidden=false;
+    a.textContent = alerteSeulement ? ('Fiches à vérifier seulement ('+alertes+')  ✕')
+                                    : ('⚠ '+alertes+' fiche'+(alertes>1?'s':'')+' à vérifier');
+  }else a.hidden=true;
+}
+
+function render(){
+  var chip=$('#mode');
+  chip.className='chip '+(editMode?'rw':'ro');
+  chip.innerHTML = editMode ? '&#128275; Édition' : '&#128274; Consultation';
+  $('#bLock').innerHTML = editMode ? '&#128274; Verrouiller' : '&#128273; Mode édition';
+  $('#editbar').hidden=!editMode;
+  updateSaveUi();
+  $('#hTitle').textContent=state.title||'ANNUAIRE';
+  $('#hSub').textContent=state.subtitle||'';
+  $('#sUpd').textContent=fmtDate(state.updated);
+  hidePopup();
+  majVue(); majListes();
+  renderHead(); renderBody(!vueChangee); vueChangee=false;
+  if(typeof majAnnulation==='function') majAnnulation();
+  if(typeof majSignature==='function') majSignature();
+}
+
+/* ---------- filtre par colonne ---------- */
+function ouvrirFiltre(col,ancre){
+  hidePopup();
+  var comptes=valeursDistinctes(col.id);
+  var valeurs=Object.keys(comptes).sort(function(a,b){
+    if(!a && b) return 1; if(a && !b) return -1;
+    return comparer(a,b);
+  });
+  var choisis=Object.create(null);
+  valeurs.forEach(function(v){ choisis[v]=filtres[col.id]?(filtres[col.id][v]===true):true; });
+
+  popup=document.createElement('div'); popup.className='popup filtre';
+  var rech=document.createElement('input'); rech.type='search'; rech.placeholder='Chercher une valeur…';
+  var liste=document.createElement('div'); liste.className='liste';
+  var bas=document.createElement('div'); bas.className='bas';
+  popup.appendChild(rech); popup.appendChild(liste); popup.appendChild(bas);
+
+  function appliquer(){
+    var tous=valeurs.every(function(v){ return choisis[v]; });
+    if(tous) delete filtres[col.id];
+    else{ var m=Object.create(null); valeurs.forEach(function(v){ if(choisis[v]) m[v]=true; }); filtres[col.id]=m; }
+    ancre.classList.toggle('on',!tous);
+    renderBody();
+  }
+  function dessiner(){
+    liste.innerHTML='';
+    var q=norm(rech.value.trim());
+    valeurs.forEach(function(v){
+      if(q && norm(v).indexOf(q)<0) return;
+      var lab=document.createElement('label');
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=choisis[v];
+      cb.onchange=function(){ choisis[v]=cb.checked; appliquer(); };
+      var sp=document.createElement('span'); sp.textContent=v||'(non renseigné)';
+      var nb=document.createElement('i'); nb.textContent=comptes[v];
+      lab.appendChild(cb); lab.appendChild(sp); lab.appendChild(nb); liste.appendChild(lab);
+    });
+    if(!liste.children.length){ var vide=document.createElement('div'); vide.style.cssText='padding:8px;color:#6a7684;font-size:12px'; vide.textContent='Aucune valeur.'; liste.appendChild(vide); }
+  }
+  function bouton(texte,action){ var b=document.createElement('button'); b.textContent=texte; b.onclick=action; bas.appendChild(b); }
+  bouton('Tout',function(){ var q=norm(rech.value.trim()); valeurs.forEach(function(v){ if(!q||norm(v).indexOf(q)>=0) choisis[v]=true; }); dessiner(); appliquer(); });
+  bouton('Aucun',function(){ var q=norm(rech.value.trim()); valeurs.forEach(function(v){ if(!q||norm(v).indexOf(q)>=0) choisis[v]=false; }); dessiner(); appliquer(); });
+  bouton('Fermer',function(){ hidePopup(); });
+  rech.oninput=dessiner;
+  dessiner();
+
+  document.body.appendChild(popup);
+  var r=ancre.getBoundingClientRect(), pr=popup.getBoundingClientRect();
+  popup.style.left=Math.max(8,Math.min(r.left,window.innerWidth-pr.width-10))+'px';
+  var haut=r.bottom+6; if(haut+pr.height>window.innerHeight-10) haut=Math.max(10,window.innerHeight-pr.height-10);
+  popup.style.top=haut+'px';
+  var moi=popup;
+  setTimeout(function(){
+    function dehors(e){
+      if(popup!==moi){ document.removeEventListener('mousedown',dehors); return; }
+      if(!moi.contains(e.target)){ document.removeEventListener('mousedown',dehors); hidePopup(); }
+    }
+    document.addEventListener('mousedown',dehors);
+  },0);
+  try{ rech.focus({preventScroll:true}); }catch(e){}
+}
+
+/* ---------- saisie ---------- */
+var saveT=null;
+$('#tbody').addEventListener('input',function(e){
+  var i=e.target; if(!i.classList || !i.classList.contains('ed')) return;
+  var row=state.rows.find(function(r){ return r.id===i.dataset.rid; });
+  if(!row) return;
+  row.data[i.dataset.cid]=i.value;
+  indexRecherche.delete(row);
+  var col=colonneParId(i.dataset.cid);
+  if(col && i.classList.contains('invalide') && !valeurInvalide(col,i.value)){ i.classList.remove('invalide'); i.title=''; }
+  clearTimeout(saveT); saveT=setTimeout(function(){ save(); },400);
+  touch();
+});
+$('#tbody').addEventListener('change',function(e){
+  var i=e.target; if(!i.classList || !i.classList.contains('ed')) return;
+  var col=colonneParId(i.dataset.cid); if(!col) return;
+  var row=state.rows.find(function(r){ return r.id===i.dataset.rid; });
+  if(!row) return;
+  var v=i.value, nv=v;
+  if(col.type==='tel') nv=formaterTel(v);
+  else nv=v.trim();
+  if(nv!==v){ i.value=nv; row.data[col.id]=nv; clearTimeout(saveT); save(); }
+  var mauvais=valeurInvalide(col,nv);
+  i.classList.toggle('invalide',mauvais);
+  i.title=mauvais?(col.type==='email'?'Adresse e-mail mal formée':'Numéro de téléphone à vérifier'):'';
+  majPastilles();
+  if(col.type==='liste') majListes();
+});
+function ligneVoisine(tr,sens,selecteur){
+  /* ligne suivante ou precedente qui porte ce qu'on cherche, en construisant le lot suivant au besoin */
+  var v=sens>0?tr.nextElementSibling:tr.previousElementSibling;
+  if(sens>0 && v && v.classList.contains('suite')){ rendreSuite(); v=tr.nextElementSibling; }
+  while(v && !v.matches(selecteur)) v=sens>0?v.nextElementSibling:v.previousElementSibling;
+  return v;
+}
+$('#tbody').addEventListener('keydown',function(e){
+  var cible=e.target;
+  // consultation : fleches pour parcourir les fiches, Entree pour ouvrir
+  if(cible.tagName==='TR' && cible.classList.contains('cliquable')){
+    if(e.key==='Enter' || e.key===' '){ e.preventDefault(); ouvrirFiche(cible.dataset.rid); return; }
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+      e.preventDefault();
+      var autre=ligneVoisine(cible,e.key==='ArrowDown'?1:-1,'tr.cliquable');
+      if(autre){ cible.tabIndex=-1; autre.tabIndex=0; autre.focus(); }
+    }
+    return;
+  }
+  var i=cible; if(!i.classList || !i.classList.contains('ed')) return;
+  // edition : fleches haut et bas pour changer de ligne (sauf liste de suggestions, qui s'en sert)
+  if((e.key==='ArrowDown' || e.key==='ArrowUp') && !i.hasAttribute('list') && !e.altKey && !e.ctrlKey && !e.metaKey){
+    var voisine=ligneVoisine(i.closest('tr'),e.key==='ArrowDown'?1:-1,'tr[data-rid]');
+    var champ=voisine && voisine.querySelector('input[data-cid="'+i.dataset.cid+'"]');
+    if(champ){ e.preventDefault(); champ.focus(); champ.select(); }
+    return;
+  }
+  if(e.key==='Enter'){
+    e.preventDefault();
+    var next=i.closest('tr').nextElementSibling;
+    if(next && next.classList.contains('suite')){ rendreSuite(); next=i.closest('tr').nextElementSibling; }
+    while(next && !next.querySelector('input.ed')) next=next.nextElementSibling;
+    if(next){
+      var t=next.querySelector('input[data-cid="'+i.dataset.cid+'"]');
+      if(t){ t.focus(); t.select(); }
+    }else if(!groupe){
+      addRow(i.dataset.cid);
+    }
+  }
+});
+
+/* ---------- lignes ---------- */
+function addRow(focusCid){
+  var nouvelle=newRow(); state.rows.push(nouvelle); save(); render();
+  touch();
+  var position=-1;
+  for(var k=0;k<fileRendu.length;k++){ if(fileRendu[k].r===nouvelle){ position=k; break; } }
+  if(position<0){
+    toast('Ligne ajoutée, mais masquée par la recherche, les filtres ou un groupe replié');
+    return;
+  }
+  if(position>=curseurRendu) rendreSuite(false,position+1);       // construit jusqu'a la nouvelle ligne
+  var tr=$('#tbody').querySelector('tr[data-rid="'+nouvelle.id+'"]');
+  if(tr){
+    tr.scrollIntoView({block:'nearest'});
+    var t=tr.querySelector(focusCid?'input[data-cid="'+focusCid+'"]':'input.ed');
+    if(t) t.focus();
+  }
+}
+async function delRow(id){
+  var r=state.rows.find(function(x){ return x.id===id; });
+  var has=r && state.columns.some(function(c){ return (r.data[c.id]||'').trim()!==''; });
+  if(has){
+    var label=state.columns.map(function(c){ return r.data[c.id]; }).filter(Boolean).slice(0,3).join(' – ');
+    var ok=await askConfirm('Supprimer la ligne','Supprimer définitivement&nbsp;: <b>'+escapeHtml(label)+'</b>&nbsp;?','Supprimer',true);
+    if(!ok) return;
+  }
+  state.rows=state.rows.filter(function(x){ return x.id!==id; });
+  save(); render(); toast('Ligne supprimée'); touch();
+}
+function moveRow(id,dir){
+  sort.col=null;
+  var i=state.rows.findIndex(function(x){ return x.id===id; });
+  var j=i+dir; if(i<0||j<0||j>=state.rows.length) return;
+  var tmp=state.rows[i]; state.rows[i]=state.rows[j]; state.rows[j]=tmp;
+  save(); render(); touch();
+}
+
+/* ---------- colonnes ---------- */
+async function addColumn(at){
+  var name=await askText('Nouvelle colonne','Nom de la colonne','',{placeholder:'ex. UNITÉ, BUREAU, TÉLÉPHONE INTERNE…',ok:'Ajouter'});
+  if(!name) return;
+  var col=colonnePropre({name:name});
+  if(typeof at==='number') state.columns.splice(at,0,col); else state.columns.push(col);
+  state.rows.forEach(function(r){ r.data[col.id]=''; });
+  save(); render(); toast('Colonne « '+name+' » ajoutée','ok'); touch();
+}
+function colMenu(i,anchor){
+  var col=state.columns[i];
+  showPopup(anchor,[
+    {t:'Renommer la colonne',f:async function(){
+      var n=await askText('Renommer la colonne','Nom',col.name,{ok:'Renommer'});
+      if(n){ col.name=n; save(); render(); touch(); }
+    }},
+    {t:'Valeurs de la colonne, harmoniser…',f:function(){ dialogueValeurs(col); }},
+    {sep:true},
+    {t:(col.type==='texte'?'● ':'○ ')+'Type : texte libre',f:function(){ col.type='texte'; save(); render(); }},
+    {t:(col.type==='liste'?'● ':'○ ')+'Type : liste de valeurs (suggestions)',f:function(){ col.type='liste'; save(); render(); }},
+    {t:(col.type==='email'?'● ':'○ ')+'Type : adresse e-mail (contrôlée)',f:function(){ col.type='email'; save(); render(); }},
+    {t:(col.type==='tel'?'● ':'○ ')+'Type : téléphone (mis en forme)',f:function(){ col.type='tel'; save(); render(); }},
+    {sep:true},
+    {t:'Déplacer vers la gauche',dis:i===0,f:function(){ swapCols(i,i-1); }},
+    {t:'Déplacer vers la droite',dis:i===state.columns.length-1,f:function(){ swapCols(i,i+1); }},
+    {sep:true},
+    {t:'Insérer une colonne à droite',f:function(){ addColumn(i+1); }},
+    {t:'Vider le contenu de la colonne',f:async function(){
+      var ok=await askConfirm('Vider la colonne','Effacer toutes les valeurs de <b>'+escapeHtml(col.name)+'</b>&nbsp;? La colonne est conservée.','Vider',true);
+      if(!ok) return;
+      state.rows.forEach(function(r){ r.data[col.id]=''; });
+      save(); render(); toast('Colonne vidée'); touch();
+    }},
+    {sep:true},
+    {t:'Supprimer la colonne',cls:'danger',dis:state.columns.length<=1,f:async function(){
+      var ok=await askConfirm('Supprimer la colonne','Supprimer <b>'+escapeHtml(col.name)+'</b> et toutes ses données&nbsp;? Cette action est irréversible.','Supprimer',true);
+      if(!ok) return;
+      state.columns.splice(i,1);
+      state.rows.forEach(function(r){ delete r.data[col.id]; });
+      if(sort.col===col.id) sort.col=null;
+      delete filtres[col.id]; if(groupe===col.id) groupe=null;
+      save(); render(); toast('Colonne supprimée'); touch();
+    }}
+  ]);
+}
+function swapCols(i,j){
+  var t=state.columns[i]; state.columns[i]=state.columns[j]; state.columns[j]=t;
+  save(); render(); touch();
+}
+function escapeHtml(s){
+  return (s==null?'':String(s)).replace(/[&<>"']/g,function(m){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+  });
+}
+
+/* ---------- verrouillage ---------- */
+function setEdit(on){
+  editMode=on;
+  $('#editbar').hidden=!on;
+  var chip=$('#mode');
+  chip.className='chip '+(on?'rw':'ro');
+  chip.innerHTML = on ? '&#128275; Édition' : '&#128274; Consultation';
+  $('#bLock').innerHTML = on ? '&#128274; Verrouiller' : '&#128273; Mode édition';
+  render(); touch();
+}
+function touch(){
+  clearTimeout(lockTimer);
+  if(editMode){
+    lockTimer=setTimeout(function(){
+      if(!editMode) return;
+      setEdit(false);
+      if(estChiffre() && !isDirty()){
+        // fichier chiffré et rien à perdre : on referme complètement
+        cleDonnees=null; droitEcriture=false;
+        location.reload();
+        return;
+      }
+      toast('Verrouillage automatique après inactivité');
+    },AUTOLOCK);
+  }
+}
+var lastTouch=0;
+document.addEventListener('mousemove',function(){
+  var now=Date.now();
+  if(editMode && now-lastTouch>20000){ lastTouch=now; touch(); }
+},{passive:true});
+
+function pwdSetup(title){
+  return new Promise(function(res){
+    openModal({
+      title:title,
+      build:function(b){
+        b.innerHTML='<label class="lbl">Nouveau mot de passe</label><input class="inp" id="p1" type="password" autocomplete="new-password">'+
+                    '<label class="lbl">Confirmer le mot de passe</label><input class="inp" id="p2" type="password" autocomplete="new-password">'+
+                    '<div class="err" id="pe"></div>'+
+                    '<div class="note"><b>À noter&nbsp;:</b> le mot de passe est stocké sous forme chiffrée (PBKDF2-SHA256) dans ce navigateur. '+
+                    'Il empêche la modification accidentelle ou non autorisée de l’annuaire, mais ne chiffre pas les données&nbsp;: '+
+                    'il ne remplace pas la protection du poste. <b>Aucune récupération possible en cas d’oubli.</b></div>';
+        equiperMotDePasse(b,'#p1','#p2',MIN_MDP_SIMPLE);
+        focusInitial(b.querySelector('#p1'));
+      },
+      actions:[
+        {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); res(null); }},
+        {label:'Enregistrer',cls:'primary',onClick:async function(b,card,btn){
+          var p1=b.querySelector('#p1').value, p2=b.querySelector('#p2').value, pe=b.querySelector('#pe');
+          if(p1.length<MIN_MDP_SIMPLE){ pe.textContent='Le mot de passe doit comporter au moins '+MIN_MDP_SIMPLE+' caractères.'; return; }
+          if(p1!==p2){ pe.textContent='Les deux saisies ne correspondent pas.'; return; }
+          btn.disabled=true; btn.textContent='Chiffrement…';
+          var salt=randHex(16); var hash=await hashPwd(p1,salt);
+          closeModal(); res({salt:salt,hash:hash});
+        }}
+      ]
+    });
+  });
+}
+async function toggleLock(after){
+  if(editMode){ setEdit(false); toast('Annuaire verrouillé'); return; }
+  if(verrouille){ toast('Déverrouillez d\u2019abord le fichier','err'); return; }
+  if(estChiffre()){
+    if(droitEcriture){ setEdit(true); toast('Mode édition activé','ok');
+      if(typeof after==='function') setTimeout(after,120); return; }
+    if(!state.chiffrement.modification){
+      toast('Aucun mot de passe de modification n\u2019a été défini pour ce fichier','err');
+      return;
+    }
+    openModal({
+      title:'Mot de passe de modification',
+      build:function(b){
+        b.innerHTML='<label class="lbl">Ce fichier a été ouvert en consultation. '+
+          'Saisissez le mot de passe de modification pour pouvoir le corriger.</label>'+
+          '<input class="inp" id="pw" type="password" autocomplete="current-password">'+
+          '<div class="err" id="pe"></div>';
+        var i=b.querySelector('#pw');
+        i.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); overlay.querySelector('.card-f .primary').click(); } });
+        focusInitial(i);
+      },
+      actions:[
+        {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); }},
+        {label:'Déverrouiller',cls:'primary',onClick:async function(b,card,btn){
+          btn.disabled=true; btn.textContent='Vérification…';
+          try{
+            var motSaisi=b.querySelector('#pw').value;
+            await developper(state.chiffrement.modification, motSaisi);
+            await chargerCleSignature(motSaisi);
+            closeModal(); droitEcriture=true; setEdit(true); toast('Mode édition activé','ok');
+            if(typeof after==='function') setTimeout(after,120);
+          }catch(e){
+            b.querySelector('#pe').textContent='Mot de passe incorrect.';
+            btn.disabled=false; btn.textContent='Déverrouiller';
+          }
+        }}
+      ]
+    });
+    return;
+  }
+  if(!state.auth){
+    var r=await pwdSetup('Définir le mot de passe de l’annuaire');
+    if(!r) return;
+    state.auth=r; save(); setEdit(true); toast('Mot de passe défini — mode édition activé','ok');
+    if(typeof after==='function') after();
+    return;
+  }
+  openModal({
+    title:'Déverrouiller l’annuaire',
+    build:function(b){
+      b.innerHTML='<label class="lbl">Mot de passe</label><input class="inp" id="pw" type="password" autocomplete="current-password"><div class="err" id="pe"></div>';
+      var i=b.querySelector('#pw');
+      i.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); overlay.querySelector('.card-f .primary').click(); } });
+      focusInitial(i);
+    },
+    actions:[
+      {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'Déverrouiller',cls:'primary',onClick:async function(b,card,btn){
+        var v=b.querySelector('#pw').value;
+        btn.disabled=true; btn.textContent='Vérification…';
+        var h=await hashPwd(v,state.auth.salt);
+        if(h===state.auth.hash){ closeModal(); setEdit(true); toast('Mode édition activé','ok'); if(typeof after==='function') setTimeout(after,120); }
+        else { b.querySelector('#pe').textContent='Mot de passe incorrect.'; btn.disabled=false; btn.textContent='Déverrouiller'; }
+      }}
+    ]
+  });
+}
+
+/* ---------- telechargement (capacite artefact, sinon blob) ---------- */
+async function download(filename,text,mime){
+  try{
+    if(typeof claude!=='undefined' && claude && claude.use){
+      var dl=await claude.use('downloads');
+      if(dl && dl.save){ await dl.save({filename:filename,data:text}); return true; }
+    }
+  }catch(e){}
+  try{
+    var blob=new Blob([text],{type:mime||'text/plain;charset=utf-8'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); },5000);
+    return true;
+  }catch(e){ return false; }
+}
+async function copyText(txt,btn){
+  try{ await navigator.clipboard.writeText(txt); toast('Copié dans le presse-papiers','ok'); }
+  catch(e){
+    var ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('Copié','ok'); }catch(e2){ toast('Copie impossible — sélectionnez le texte manuellement','err'); }
+    ta.remove();
+  }
+}
+function stamp(){
+  var d=new Date(), p=function(n){ return ('0'+n).slice(-2); };
+  return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes());
+}
+function slug(s){ return norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'annuaire'; }
+
+/* ---------- CSV ---------- */
+function csvCell(v,sep){
+  v=(v==null?'':String(v));
+  if(v.indexOf('"')>=0||v.indexOf(sep)>=0||/[\r\n]/.test(v)) return '"'+v.replace(/"/g,'""')+'"';
+  return v;
+}
+function csvSur(v){
+  /* Un tableur execute comme formule toute cellule commencant par = + - ou @ : une valeur
+     piegee pourrait lancer une commande a l'ouverture du CSV. On la desamorce par une
+     apostrophe, retiree a la reimportation. Les numeros (+33 ...) ne sont pas touches. */
+  v=(v==null?'':String(v));
+  if(/^[=@]/.test(v) || (/^[+\-]/.test(v) && !/^[+\-]?[\d\s().\/\-]+$/.test(v))) return "'"+v;
+  return v;
+}
+function buildCsv(sep,onlyVisible){
+  var rows=onlyVisible?visibleRows():state.rows;
+  var out=[state.columns.map(function(c){ return csvCell(csvSur(c.name),sep); }).join(sep)];
+  rows.forEach(function(r){
+    out.push(state.columns.map(function(c){ return csvCell(csvSur(r.data[c.id]),sep); }).join(sep));
+  });
+  return '﻿'+out.join('\r\n');
+}
+function parseCsv(text,sep){
+  text=text.replace(/^﻿/,'');
+  if(!sep){
+    var first=text.split(/\r?\n/)[0]||'';
+    var counts={';':0,',':0,'\t':0}, inQ=false;
+    for(var k=0;k<first.length;k++){
+      var ch=first[k];
+      if(ch==='"') inQ=!inQ;
+      else if(!inQ && counts[ch]!==undefined) counts[ch]++;
+    }
+    sep=Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; })[0];
+    if(!counts[sep]) sep=';';
+  }
+  var rows=[],cur=[],val='',q=false,i=0;
+  while(i<text.length){
+    var c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ val+='"'; i++; } else q=false; }
+      else val+=c;
+    }else{
+      if(c==='"') q=true;
+      else if(c===sep){ cur.push(val); val=''; }
+      else if(c==='\n'){ cur.push(val); rows.push(cur); cur=[]; val=''; }
+      else if(c==='\r'){ if(text[i+1]!=='\n'){ cur.push(val); rows.push(cur); cur=[]; val=''; } }
+      else val+=c;
+    }
+    i++;
+  }
+  cur.push(val); rows.push(cur);
+  return rows.filter(function(r){ return r.some(function(x){ return (x||'').trim()!==''; }); });
+}
+
+function realSep(v){ return v==='TAB'?'\t':v; }
+function exportCsvDialog(){
+  openModal({
+    title:'Exporter au format CSV',
+    build:function(b){
+      b.innerHTML=
+        '<div class="row2">'+
+          '<div><label class="lbl">Séparateur</label><select class="inp" id="sep">'+
+            '<option value=";">Point-virgule&nbsp;;&nbsp;(Excel France — recommandé)</option>'+
+            '<option value=",">Virgule&nbsp;,&nbsp;(standard international)</option>'+
+            '<option value="TAB">Tabulation</option>'+
+          '</select></div>'+
+          '<div><label class="lbl">Contenu</label><select class="inp" id="scope">'+
+            '<option value="all">Tout l’annuaire</option>'+
+            '<option value="vis">Uniquement les lignes affichées (recherche/tri)</option>'+
+          '</select></div>'+
+        '</div>'+
+        '<div class="note">Encodage UTF-8 avec BOM&nbsp;: le fichier s’ouvre directement dans Excel et LibreOffice sans problème d’accents. '+
+        'Si le téléchargement est bloqué (page affichée dans un cadre), utilisez <b>Copier</b> puis collez dans un fichier&nbsp;.csv.</div>';
+      b.querySelector('#sep').value=(state.sep==='\t'?'TAB':(state.sep||';'));
+    },
+    actions:[
+      {label:'Fermer',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'&#9112; Copier',cls:'',onClick:function(b){
+        var sep=realSep(b.querySelector('#sep').value);
+        copyText(buildCsv(sep,b.querySelector('#scope').value==='vis'));
+      }},
+      {label:'&#8681; Télécharger',cls:'primary',onClick:async function(b){
+        var sep=realSep(b.querySelector('#sep').value);
+        state.sep=sep; save();
+        var ok=await download(slug(state.title)+'-'+stamp()+'.csv',buildCsv(sep,b.querySelector('#scope').value==='vis'),'text/csv;charset=utf-8');
+        toast(ok?'Export CSV généré':'Téléchargement refusé — utilisez Copier',ok?'ok':'err');
+      }}
+    ]
+  });
+}
+
+function importGrid(grid,mode){
+  var head=grid[0].map(function(h){ return (h||'').trim(); });
+  var prises=Object.create(null);          // deux en-tetes identiques visent deux colonnes distinctes
+  var map=head.map(function(h){
+    if(/^'[=@+\-]/.test(h)) h=h.slice(1);
+    var col=null;
+    for(var k=0;k<state.columns.length;k++){
+      var c=state.columns[k];
+      if(!prises[c.id] && norm(c.name)===norm(h)){ col=c; break; }
+    }
+    if(!col){
+      col=colonnePropre({name:h||('COLONNE '+(state.columns.length+1))});
+      state.columns.push(col);
+      state.rows.forEach(function(r){ r.data[col.id]=''; });
+    }
+    prises[col.id]=true;
+    return col.id;
+  });
+  var newRows=grid.slice(1).map(function(line){
+    var d={}; state.columns.forEach(function(c){ d[c.id]=''; });
+    map.forEach(function(cid,i){
+      var v=(line[i]==null?'':String(line[i])).trim();
+      if(/^'[=@+\-]/.test(v)) v=v.slice(1);       // apostrophe de protection posee a l'export
+      d[cid]=v;
+    });
+    return {id:uid(),data:d};
+  });
+  if(mode==='rep') state.rows=newRows; else state.rows=state.rows.concat(newRows);
+  sort.col=null; save(); render();
+  return newRows.length;
+}
+
+/* ---------- zone CSV ecrite a la main dans le fichier ---------- */
+var CSV_TEMPLATE='\nFONCTION;CELLULE;GRADE;Prenom et NOM;NUMERO DE TELEPHONE;ADRESSE E-MAIL\n'+
+                 '# Exemple : retirez le # en debut de ligne pour activer la fiche.\n'+
+                 '# Chef de groupement;Commandement;Colonel;Marc LEBRUN;01 44 55 66 01;marc.lebrun@exemple.fr\n';
+function manualCsvText(){
+  var t=document.getElementById('annuaire-csv');
+  if(!t) return '';
+  return t.textContent.split(/\r?\n/).filter(function(l){
+    return l.trim()!=='' && !/^\s*#/.test(l);
+  }).join('\n');
+}
+function clearManualCsv(){
+  var t=document.getElementById('annuaire-csv');
+  if(t) t.textContent=CSV_TEMPLATE;
+}
+function checkManualCsv(){
+  if(estChiffre()){
+    // une zone en clair dans un fichier chiffre serait une fuite : on ne l'utilise pas
+    var residu=manualCsvText();
+    if(residu && parseCsv(residu).length>=2){
+      clearManualCsv();
+      messageSimple('Zone d\u2019import manuel ignorée',
+        'Ce fichier est chiffré, et la zone d\u2019import manuel est écrite <b>en clair</b> dans le code&nbsp;: '+
+        'son contenu n\u2019a donc pas été importé. Elle sera effacée au prochain enregistrement.<br><br>'+
+        'Pour ajouter des fiches depuis un CSV, utilisez <b>Importer CSV</b>.');
+    }
+    return;
+  }
+  var txt=manualCsvText();
+  if(!txt) return;
+  var grid=parseCsv(txt);
+  if(grid.length<2) return;
+  var nb=grid.length-1;
+  if(!FILE_DATA){
+    var k=importGrid(grid,'rep');
+    clearManualCsv();
+    toast(k+' fiche(s) importee(s) depuis la zone CSV du fichier \u2014 Ctrl+S pour enregistrer','ok');
+    return;
+  }
+  openModal({
+    title:'Donnees CSV trouvees dans le fichier',
+    build:function(b){
+      b.innerHTML='<div>La zone d\u2019import manuel de ce fichier contient <b>'+nb+' fiche(s)</b>, '+
+        'alors que l\u2019annuaire enregistre en compte deja <b>'+state.rows.length+'</b>.</div>'+
+        '<div class="note">Que faut-il en faire&nbsp;?<br><br>'+
+        '<b>Remplacer</b>&nbsp;: les fiches enregistrees sont ecartees au profit du CSV.<br>'+
+        '<b>Ajouter</b>&nbsp;: les fiches du CSV viennent s\u2019ajouter aux fiches existantes.<br>'+
+        '<b>Ignorer</b>&nbsp;: rien ne change pour l\u2019instant, la zone CSV reste en place.<br><br>'+
+        'Dans les deux premiers cas, l\u2019annuaire n\u2019est pas encore enregistre&nbsp;: '+
+        'verifiez le resultat, puis Ctrl+S.</div>';
+    },
+    actions:[
+      {label:'Ignorer',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'Ajouter',cls:'',onClick:function(){
+        var k=importGrid(grid,'add'); clearManualCsv(); closeModal();
+        toast(k+' fiche(s) ajoutee(s) \u2014 Ctrl+S pour enregistrer','ok');
+      }},
+      {label:'Remplacer',cls:'danger',onClick:async function(){
+        var ok=await askConfirm('Remplacer l\u2019annuaire','Les <b>'+state.rows.length+' fiche(s)</b> actuellement enregistrees seront remplacees par le contenu de la zone CSV. Continuer&nbsp;?','Remplacer',true);
+        if(!ok) return;
+        var k=importGrid(grid,'rep'); clearManualCsv(); closeModal();
+        toast(k+' fiche(s) importee(s) \u2014 Ctrl+S pour enregistrer','ok');
+      }}
+    ]
+  });
+}
+
+function importDialog(){
+  openModal({
+    title:'Importer un fichier CSV',
+    build:function(b){
+      b.innerHTML=
+        '<label class="lbl">Fichier CSV</label><input class="inp" type="file" id="f" accept=".csv,.txt,text/csv">'+
+        '<label class="lbl">&hellip; ou collez le contenu CSV ici</label><textarea class="inp" id="t" placeholder="FONCTION;CELLULE;GRADE;&hellip;"></textarea>'+
+        '<label class="lbl">Mode d’import</label><select class="inp" id="m">'+
+          '<option value="add">Ajouter les lignes à l’annuaire existant</option>'+
+          '<option value="rep">Remplacer intégralement l’annuaire</option>'+
+        '</select>'+
+        '<div class="note">La première ligne doit contenir les <b>noms de colonnes</b>. Les colonnes reconnues sont alimentées&nbsp;; '+
+        'les colonnes inconnues sont <b>créées automatiquement</b>. Séparateur&nbsp;; ou&nbsp;, détecté automatiquement.</div><div class="err" id="e"></div>';
+      b.querySelector('#f').addEventListener('change',function(ev){
+        var file=ev.target.files[0]; if(!file) return;
+        var fr=new FileReader();
+        fr.onload=function(){ b.querySelector('#t').value=fr.result; };
+        fr.readAsText(file,'UTF-8');
+      });
+    },
+    actions:[
+      {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'Importer',cls:'primary',onClick:function(b){
+        var txt=b.querySelector('#t').value;
+        if(!txt.trim()){ b.querySelector('#e').textContent='Aucun contenu à importer.'; return; }
+        var grid=parseCsv(txt);
+        if(grid.length<2){ b.querySelector('#e').textContent='Fichier illisible ou sans données.'; return; }
+        var nb=importGrid(grid,b.querySelector('#m').value);
+        closeModal();
+        toast(nb+' ligne(s) importée(s)','ok');
+      }}
+    ]
+  });
+}
+
+/* ---------- export HTML consultation ---------- */
+async function buildViewerHtml(motDePasse){
+  /* Construit la version consultation. Si un mot de passe est fourni, les
+     fiches sont chiffrees avec une cle propre a ce fichier : la page diffusee
+     demande ce mot de passe et ne contient aucune donnee en clair. */
+  var charge={
+    title:state.title||'ANNUAIRE',
+    subtitle:state.subtitle||'',
+    columns:state.columns.map(function(c){ return {id:c.id,name:c.name}; }),
+    rows:state.rows.map(function(r){
+      var d={}; state.columns.forEach(function(c){ d[c.id]=r.data[c.id]||''; }); return d;
+    })
+  };
+  var json=JSON.stringify(charge).replace(/</g,'\\u003c')
+    .replace(new RegExp(String.fromCharCode(8232),'g'),'\\u2028')
+    .replace(new RegExp(String.fromCharCode(8233),'g'),'\\u2029');
+
+  var blocD='null', blocE='null';
+  if(motDePasse){
+    var brute=octetsAleatoires(32);
+    var enveloppe=await envelopper(brute, motDePasse);
+    var paquet=await chiffrerTexte(json, brute);
+    blocE=JSON.stringify({sel:enveloppe.sel, ivc:enveloppe.iv, cle:enveloppe.cle,
+                          iv:paquet.iv, donnees:paquet.donnees, iter:ITER_KDF});
+  }else{
+    blocD=json;
+  }
+
+  var titreAffiche = motDePasse ? 'Annuaire protégé' : escapeHtml(charge.title);
+  var sousTitre    = motDePasse ? '' : escapeHtml(charge.subtitle);
+  var L=[];
+  L.push('<!DOCTYPE html>');
+  L.push('<html lang="fr"><head><meta charset="utf-8">');
+  L.push('<meta name="viewport" content="width=device-width, initial-scale=1">');
+  L.push('<title>'+titreAffiche+' — consultation</title>');
+  L.push('<style>');
+  L.push(':root{--bg:#eef1f5;--panel:#fff;--ink:#16202c;--muted:#6a7684;--line:#dfe4ea;--head:#1f2a37;--zebra:#f7f9fb;--accent:#1d4ed8}');
+  L.push('*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}');
+  L.push('.top{background:var(--head);color:#fff;padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}');
+  L.push('.top .t{font-weight:700;font-size:16px;letter-spacing:.3px}.top .s{font-size:12px;color:#aab6c4}');
+  L.push('.ro{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}');
+  L.push('input[type=search]{background:#2b3745;border:1px solid #3c4a5a;color:#fff;border-radius:8px;padding:7px 10px;width:220px;outline:none}');
+  L.push('.b{background:#ffffff1a;border:1px solid #45526180;color:#e7ecf2;border-radius:8px;padding:7px 11px;cursor:pointer}.b:hover{background:#ffffff33}');
+  L.push('.badge{background:#e7f3ec;color:#0f7b45;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}');
+  L.push('.wrap{padding:16px}.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 2px #10182810,0 8px 24px #10182814;overflow:auto}');
+  L.push('table{border-collapse:separate;border-spacing:0;width:100%;min-width:720px}');
+  L.push('th{position:sticky;top:0;background:var(--head);color:#fff;text-align:left;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;padding:10px;border-right:1px solid #33404f;cursor:pointer;white-space:nowrap}');
+  L.push('th:last-child{border-right:0}th i{opacity:.45;font-size:10px;font-style:normal}');
+  L.push('td{padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid #eef1f4;word-break:break-word}td:last-child{border-right:0}');
+  L.push('tbody tr:nth-child(even){background:var(--zebra)}tbody tr:hover{background:#eef4ff}');
+  L.push('td.n{color:var(--muted);text-align:right;width:46px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}');
+  L.push('.foot{padding:10px 18px;color:var(--muted);font-size:12px;display:flex;gap:16px;flex-wrap:wrap;background:var(--panel);border-top:1px solid var(--line)}');
+  L.push('.none{padding:36px;text-align:center;color:var(--muted)}');
+  L.push('#verrou{position:fixed;inset:0;z-index:50;background:#1f2a37;display:flex;align-items:center;justify-content:center;padding:20px}');
+  L.push('#verrou .boite{background:#fff;border-radius:14px;box-shadow:0 20px 60px #00000055;width:min(420px,100%);padding:24px}');
+  L.push('#verrou h2{margin:0 0 4px;font-size:18px}#verrou p{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.5}');
+  L.push('#verrou input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;outline:none;font-size:15px}');
+  L.push('#verrou button{width:100%;margin-top:10px;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer}');
+  L.push('#verrou .e{color:#b42318;font-size:13px;min-height:18px;margin-top:8px}');
+  L.push('@media print{.top .ro,.foot{display:none}body{background:#fff}.wrap{padding:0}.card{border:0;box-shadow:none}th{background:#1f2a37!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}');
+  L.push('</style></head><body>');
+  if(motDePasse){
+    L.push('<div id="verrou"><div class="boite"><h2>Annuaire chiffré</h2>');
+    L.push('<p>Cette page est en lecture seule et son contenu est chiffré (AES-256-GCM). Saisissez le mot de passe qui vous a été communiqué.</p>');
+    L.push('<input id="vp" type="password" placeholder="Mot de passe"><div class="e" id="ve"></div>');
+    L.push('<button id="vb">Ouvrir</button></div></div>');
+  }
+  L.push('<div class="top"><div><div class="t" id="tt">'+titreAffiche+'</div><div class="s" id="ss">'+sousTitre+'</div></div>');
+  L.push('<div class="ro"><span class="badge">&#128274; Version consultation</span>');
+  L.push('<input id="q" type="search" placeholder="Rechercher&hellip;"><button class="b" id="c">&#8681; CSV</button><button class="b" id="p">&#128438; Imprimer</button></div></div>');
+  L.push('<div class="wrap"><div class="card"><table><thead><tr id="h"></tr></thead><tbody id="b"></tbody></table><div class="none" id="n" hidden>Aucun résultat.</div></div></div>');
+  L.push('<div class="foot"><span><b id="cc">0</b> fiche(s) affichée(s)</span><span>Document généré le <b>'+escapeHtml(new Date().toLocaleString('fr-FR'))+'</b></span><span>Lecture seule — aucune modification possible depuis ce fichier.</span></div>');
+  L.push('<script>');
+  L.push('var D='+blocD+';');
+  L.push('var E='+blocE+';');
+  L.push('var sc=null,sd="asc";');
+  L.push('function nz(s){return (s==null?"":String(s)).toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"")}');
+  L.push('function em(v){return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test((v||"").trim())}');
+  L.push('function ph(v){var t=(v||"").trim();return t.length>=6&&/^[+()\\d][\\d\\s().\\-\\/]+$/.test(t)}');
+  L.push('function hb(h){var a=new Uint8Array(h.length/2);for(var i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a}');
+  L.push('function b6(t){var s=atob(t),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}');
+  L.push('async function ouvrir(mot){');
+  L.push('  var base=await crypto.subtle.importKey("raw",new TextEncoder().encode(mot),{name:"PBKDF2"},false,["deriveKey"]);');
+  L.push('  var kek=await crypto.subtle.deriveKey({name:"PBKDF2",salt:hb(E.sel),iterations:E.iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);');
+  L.push('  var brute=await crypto.subtle.decrypt({name:"AES-GCM",iv:hb(E.ivc)},kek,b6(E.cle));');
+  L.push('  var cle=await crypto.subtle.importKey("raw",brute,{name:"AES-GCM"},false,["decrypt"]);');
+  L.push('  var clair=await crypto.subtle.decrypt({name:"AES-GCM",iv:hb(E.iv)},cle,b6(E.donnees));');
+  L.push('  D=JSON.parse(new TextDecoder().decode(clair));');
+  L.push('  document.getElementById("tt").textContent=D.title||"ANNUAIRE";');
+  L.push('  document.getElementById("ss").textContent=D.subtitle||"";');
+  L.push('  document.title=(D.title||"Annuaire")+" — consultation";');
+  L.push('  document.getElementById("verrou").remove();');
+  L.push('  draw();');
+  L.push('}');
+  L.push('function rows(){var q=nz(document.getElementById("q").value.trim());var r=D.rows;');
+  L.push('if(q)r=r.filter(function(x){return D.columns.some(function(c){return nz(x[c.id]).indexOf(q)>=0})});');
+  L.push('if(sc){var k=sd==="asc"?1:-1;r=r.slice().sort(function(a,b){var x=(a[sc]||"").trim(),y=(b[sc]||"").trim();if(!x&&y)return 1;if(x&&!y)return -1;return x.localeCompare(y,"fr",{numeric:true,sensitivity:"base"})*k})}return r}');
+  L.push('function head(){var h=document.getElementById("h");h.innerHTML="";var t0=document.createElement("th");t0.textContent="N\\u00b0";t0.style.cursor="default";h.appendChild(t0);');
+  L.push('D.columns.forEach(function(c){var th=document.createElement("th");th.textContent=c.name+" ";var i=document.createElement("i");i.textContent=sc===c.id?(sd==="asc"?"\\u25b2":"\\u25bc"):"\\u25bd";th.appendChild(i);');
+  L.push('th.onclick=function(){if(sc===c.id)sd=sd==="asc"?"desc":"asc";else{sc=c.id;sd="asc"}draw()};h.appendChild(th)})}');
+  L.push('function draw(){if(!D)return;head();var tb=document.getElementById("b");tb.innerHTML="";var r=rows();');
+  L.push('r.forEach(function(x,i){var tr=document.createElement("tr");var td0=document.createElement("td");td0.className="n";td0.textContent=i+1;tr.appendChild(td0);');
+  L.push('D.columns.forEach(function(c){var td=document.createElement("td");var v=x[c.id]||"";if(em(v)){var a=document.createElement("a");a.href="mailto:"+v;a.textContent=v;td.appendChild(a)}else if(ph(v)){var b2=document.createElement("a");b2.href="tel:"+v.replace(/[^\\d+]/g,"");b2.textContent=v;td.appendChild(b2)}else td.textContent=v;tr.appendChild(td)});tb.appendChild(tr)});');
+  L.push('document.getElementById("cc").textContent=r.length;document.getElementById("n").hidden=r.length>0}');
+  L.push('function cq(v,s){v=(v==null?"":String(v));return (v.indexOf(String.fromCharCode(34))>=0||v.indexOf(s)>=0||/[\\r\\n]/.test(v))?String.fromCharCode(34)+v.replace(/"/g,String.fromCharCode(34,34))+String.fromCharCode(34):v}');
+  L.push('document.getElementById("q").addEventListener("input",draw);');
+  L.push('document.getElementById("p").onclick=function(){window.print()};');
+  L.push('function fs(v){v=(v==null?"":String(v));return (/^[=@]/.test(v)||(/^[+\\-]/.test(v)&&!/^[+\\-]?[\\d\\s().\\/\\-]+$/.test(v)))?String.fromCharCode(39)+v:v}');
+  L.push('document.getElementById("c").onclick=function(){if(!D)return;var s=";";var o=[D.columns.map(function(c){return cq(fs(c.name),s)}).join(s)];');
+  L.push('rows().forEach(function(x){o.push(D.columns.map(function(c){return cq(fs(x[c.id]),s)}).join(s))});');
+  L.push('var t="\\ufeff"+o.join("\\r\\n");try{var bl=new Blob([t],{type:"text/csv;charset=utf-8"});var u=URL.createObjectURL(bl);var a=document.createElement("a");a.href=u;a.download="'+slug(state.title)+'-'+stamp()+'.csv";document.body.appendChild(a);a.click();a.remove()}catch(e){}};');
+  L.push('if(E){');
+  L.push('  var vb=document.getElementById("vb"), vp=document.getElementById("vp"), ve=document.getElementById("ve");');
+  L.push('  if(!(window.crypto&&crypto.subtle&&crypto.subtle.deriveKey)){ ve.textContent="Ce navigateur ne dispose pas des fonctions de chiffrement n\u00e9cessaires. Ouvrez ce fichier avec un navigateur r\u00e9cent."; vb.disabled=true; vp.disabled=true; }');
+  L.push('  var essai=async function(){ ve.textContent=""; vb.disabled=true; vb.textContent="D\\u00e9chiffrement\\u2026";');
+  L.push('    try{ await ouvrir(vp.value); }catch(e){ ve.textContent="Mot de passe incorrect."; vb.disabled=false; vb.textContent="Ouvrir"; vp.select(); } };');
+  L.push('  vb.onclick=essai; vp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); essai(); } });');
+  L.push('  try{ vp.focus(); }catch(e){}');
+  L.push('}else{ draw(); }');
+  L.push('<'+'/script></body></html>');
+  return L.join('\n');
+}
+
+function exportHtmlDialog(){
+  openModal({
+    title:'Exporter la version consultation (HTML)',
+    build:function(b){
+      b.innerHTML=
+        '<div>Fichier HTML <b>autonome et en lecture seule</b>&nbsp;: '+state.rows.length+
+        ' fiche(s), '+state.columns.length+' colonne(s). Il ne contient aucune fonction '+
+        'd’édition, ni les mots de passe de ce fichier-ci.</div>'+
+        '<label class="lbl">Mot de passe du fichier diffusé</label>'+
+        '<input class="inp" id="x1" type="password" autocomplete="new-password" placeholder="mot de passe à communiquer aux lecteurs">'+
+        '<label class="lbl">Confirmer</label>'+
+        '<input class="inp" id="x2" type="password" autocomplete="new-password">'+
+        '<div class="err" id="xe"></div>'+
+        '<div class="note">Le fichier exporté sera chiffré en AES-256-GCM avec ce mot de passe, '+
+        'indépendant de ceux de l’annuaire&nbsp;: vous pouvez donc en changer à chaque diffusion. '+
+        'Les lecteurs le saisissent à l’ouverture de la page.<br><br>'+
+        'L’export en clair reste possible, mais le fichier distribué contient alors toutes '+
+        'les fiches lisibles par n’importe qui.</div>';
+      equiperMotDePasse(b,'#x1','#x2',MIN_MDP_CHIFFREMENT);
+      focusInitial(b.querySelector('#x1'));
+    },
+    actions:[
+      {label:'Fermer',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'Exporter en clair',cls:'',onClick:async function(){
+        var ok=await askConfirm('Export en clair',
+          'Le fichier diffusé contiendra <b>toutes les fiches en clair</b>, lisibles dans un '+
+          'éditeur de texte par toute personne qui le reçoit. Continuer&nbsp;?','Exporter en clair',true);
+        if(!ok) return;
+        var html=await buildViewerHtml(null);
+        closeModal();
+        var fait=await download(slug(state.title)+'-consultation-'+stamp()+'.html',html,'text/html;charset=utf-8');
+        toast(fait?'Version consultation générée (en clair)':'Téléchargement refusé','ok');
+      }},
+      {label:'&#128274; Exporter chiffré',cls:'primary',onClick:async function(b,card,btn){
+        var x1=b.querySelector('#x1').value, x2=b.querySelector('#x2').value, xe=b.querySelector('#xe');
+        if(!crypto_dispo()){ xe.textContent='Ce navigateur ne propose pas les fonctions de chiffrement.'; return; }
+        if(x1.length<MIN_MDP_CHIFFREMENT){ xe.textContent='Le mot de passe doit comporter au moins '+MIN_MDP_CHIFFREMENT+' caractères : c\u2019est lui seul qui protège le fichier diffusé.'; return; }
+        if(x1!==x2){ xe.textContent='Les deux saisies ne correspondent pas.'; return; }
+        btn.disabled=true; btn.textContent='Chiffrement…';
+        var html;
+        try{ html=await buildViewerHtml(x1); }
+        catch(e){ xe.textContent='Chiffrement impossible : '+(e.message||e); btn.disabled=false; btn.textContent='Exporter chiffré'; return; }
+        closeModal();
+        var fait=await download(slug(state.title)+'-consultation-protege-'+stamp()+'.html',html,'text/html;charset=utf-8');
+        if(fait) messageSimple('Version consultation chiffrée',
+          'Le fichier est prêt. Communiquez le mot de passe <b>par un autre canal</b> que celui '+
+          'qui transporte le fichier&nbsp;: ne mettez jamais les deux dans le même courriel.');
+        else toast('Téléchargement refusé — réessayez depuis le fichier local','err');
+      }}
+    ]
+  });
+}
+
+/* ---------- options ---------- */
+function settingsDialog(){
+  openModal({
+    title:'Options de l’annuaire',
+    build:function(b){
+      b.innerHTML=
+        '<label class="lbl">Titre</label><input class="inp" id="t1" '+(editMode?'':'disabled')+'>'+
+        '<label class="lbl">Sous-titre</label><input class="inp" id="t2" '+(editMode?'':'disabled')+'>'+
+        '<label class="lbl">Chiffrement du contenu</label>'+
+        '<div class="note" style="margin:0 0 8px">'+
+          (estChiffre()
+            ? 'Ce fichier est <b>chiffré</b> (AES-256-GCM). Deux mots de passe&nbsp;: consultation et modification.'
+            : 'Ce fichier n\u2019est <b>pas chiffré</b>&nbsp;: les fiches sont lisibles dans un éditeur de texte.')+
+        '</div>'+
+        '<div class="row2">'+
+          (estChiffre()
+            ? '<button class="btn" id="mdp" '+(editMode?'':'disabled')+'>Changer les mots de passe</button>'+
+              '<button class="btn danger" id="dec" '+(editMode?'':'disabled')+'>Retirer le chiffrement</button>'
+            : '<button class="btn" id="chf" '+(editMode?'':'disabled')+'>Chiffrer l\u2019annuaire…</button>')+
+        '</div>'+
+        '<label class="lbl">Sécurité</label>'+
+        '<div class="row2"><button class="btn" id="chp" '+(editMode?'':'disabled')+(estChiffre()?' style="display:none"':'')+'>Changer le mot de passe</button>'+
+        '<button class="btn" id="al" '+(editMode?'':'disabled')+'>Verrouillage auto&nbsp;: <b>'+(AUTOLOCK/60000)+'&nbsp;min</b></button></div>'+
+        '<label class="lbl">Fichier de l\u2019annuaire</label>'+
+        '<div class="row2"><button class="btn" id="sv">&#128190; Enregistrer dans le fichier</button>'+
+        '<button class="btn" id="sva">Enregistrer sous&hellip; (copie)</button></div>'+
+        '<label class="lbl">Versions et sauvegardes</label>'+
+        '<div class="row2"><button class="btn" id="hv">Historique des versions ('+((state.historique||[]).length)+')</button></div>'+
+        '<div class="row2" style="margin-top:8px"><button class="btn" id="jx">&#8681; '+(estChiffre()?'Sauvegarde chiffrée':'Exporter la sauvegarde')+'</button>'+
+        (estChiffre()?'<button class="btn danger" id="jxc">Sauvegarde en clair…</button>':'')+
+        '<button class="btn" id="ji" '+(editMode?'':'disabled')+'>&#8679; Restaurer / reprendre un fichier</button></div>'+
+        '<label class="lbl">Zone sensible</label>'+
+        '<div class="row2"><button class="btn danger" id="rz" '+(editMode?'':'disabled')+'>Réinitialiser l’annuaire</button></div>'+
+        (editMode?'':'<div class="note">Passez en <b>mode édition</b> pour modifier ces options.</div>');
+      b.querySelector('#t1').value=state.title||'';
+      b.querySelector('#t2').value=state.subtitle||'';
+      if(editMode){
+        b.querySelector('#t1').oninput=function(){ state.title=this.value; save(); $('#hTitle').textContent=this.value; };
+        b.querySelector('#t2').oninput=function(){ state.subtitle=this.value; save(); $('#hSub').textContent=this.value; };
+        b.querySelector('#chp').onclick=async function(){
+          var r=await pwdSetup('Changer le mot de passe');
+          if(r){ state.auth=r; save(); toast('Mot de passe modifié','ok'); }
+        };
+        var bChf=b.querySelector('#chf'), bMdp=b.querySelector('#mdp'), bDec=b.querySelector('#dec');
+        if(bChf) bChf.onclick=function(){ closeModal(); chiffrerAnnuaire(); };
+        if(bMdp) bMdp.onclick=function(){ closeModal(); changerMotsDePasse(); };
+        if(bDec) bDec.onclick=function(){ closeModal(); retirerChiffrement(); };
+        b.querySelector('#al').onclick=async function(){
+          var v=await askText('Verrouillage automatique','Délai d’inactivité en minutes (0 = jamais)',String(AUTOLOCK/60000),{type:'number'});
+          if(v===null) return;
+          var m=Math.max(0,parseInt(v,10)||0);
+          AUTOLOCK=m>0?m*60000:3600000*24*365;
+          this.innerHTML='Verrouillage auto&nbsp;: <b>'+(m||'—')+'&nbsp;min</b>'; touch();
+          toast(m?('Verrouillage après '+m+' min'):'Verrouillage automatique désactivé');
+        };
+        b.querySelector('#ji').onclick=function(){ closeModal(); restoreDialog(); };
+        b.querySelector('#rz').onclick=async function(){
+          var ok=await askConfirm('Réinitialiser','Toutes les lignes et colonnes personnalisées seront <b>effacées</b> et l’annuaire reviendra à sa structure d’origine. Continuer&nbsp;?','Tout effacer',true);
+          if(!ok) return;
+          var auth=state.auth; state=fresh(); state.auth=auth;
+          sort.col=null; save(); render(); closeModal(); toast('Annuaire réinitialisé');
+        };
+      }
+      b.querySelector('#sv').onclick=function(){ saveToFile(false); };
+      b.querySelector('#sva').onclick=function(){ saveToFile(true); };
+      b.querySelector('#hv').onclick=function(){ closeModal(); dialogueHistorique(); };
+      function sauvegardeClaire(){
+        return JSON.stringify({title:state.title,subtitle:state.subtitle,sep:state.sep,columns:state.columns,rows:state.rows,exported:new Date().toISOString()},null,1);
+      }
+      b.querySelector('#jx').onclick=async function(){
+        var data, nom;
+        if(estChiffre()){
+          // meme format que le fichier : se rouvre avec les memes mots de passe
+          data=JSON.stringify(await construirePaquet(false));
+          nom=slug('annuaire')+'-sauvegarde-chiffree-'+stamp()+'.json';
+        }else{
+          data=sauvegardeClaire();
+          nom=slug(state.title)+'-sauvegarde-'+stamp()+'.json';
+        }
+        var ok=await download(nom,data,'application/json');
+        if(!ok) copyText(data);
+        else toast(estChiffre()?'Sauvegarde chiffrée générée':'Sauvegarde générée','ok');
+      };
+      var bJxc=b.querySelector('#jxc');
+      if(bJxc) bJxc.onclick=async function(){
+        var data=sauvegardeClaire();
+        closeModal();
+        var oui=await askConfirm('Sauvegarde en clair',
+          'Ce fichier contiendra <b>toutes les fiches lisibles</b>, sans mot de passe. C\u2019est votre filet de sécurité si les mots de passe sont perdus&nbsp;: rangez-le sur un support protégé, jamais à côté du fichier chiffré.','Créer la sauvegarde en clair',true);
+        if(!oui) return;
+        var ok=await download(slug('annuaire')+'-sauvegarde-EN-CLAIR-'+stamp()+'.json',data,'application/json');
+        toast(ok?'Sauvegarde en clair générée':'Téléchargement refusé',ok?'ok':'err');
+      };
+    },
+    actions:[{label:'Fermer',cls:'primary',onClick:function(){ closeModal(); render(); }}]
+  });
+}
+function restoreDialog(){
+  openModal({
+    title:'Restaurer une sauvegarde, ou reprendre un autre fichier annuaire',
+    build:function(b){
+      b.innerHTML='<label class="lbl">Sauvegarde (.json) ou ancien fichier annuaire (.html)</label><input class="inp" type="file" id="f" accept=".json,.html,.htm,application/json,text/html">'+
+      '<label class="lbl">&hellip; ou collez son contenu</label><textarea class="inp" id="t"></textarea>'+
+      '<label class="lbl">Mot de passe (uniquement si la source est chiffrée)</label><input class="inp" id="mp" type="password" autocomplete="off">'+
+      '<div class="note"><b>Pour passer à cette version de l\u2019application</b>&nbsp;: désignez ici votre ancien fichier annuaire. '+
+      'Ses fiches, ses colonnes et son titre sont repris&nbsp;; enregistrez ensuite ce fichier-ci, qui devient votre nouvel annuaire.<br><br>'+
+      'La reprise <b>remplace intégralement</b> les colonnes et les lignes actuelles. La protection (mot de passe, chiffrement) reste celle de ce fichier-ci&nbsp;: '+
+      'si la source était chiffrée, pensez à chiffrer celui-ci avant de l\u2019enregistrer. <b>Ctrl+Z</b> annule.</div><div class="err" id="e"></div>';
+      b.querySelector('#f').addEventListener('change',function(ev){
+        var file=ev.target.files[0]; if(!file) return;
+        var fr=new FileReader(); fr.onload=function(){ b.querySelector('#t').value=fr.result; }; fr.readAsText(file,'UTF-8');
+      });
+    },
+    actions:[
+      {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); }},
+      {label:'Restaurer',cls:'primary',onClick:async function(b){
+        try{
+          var brutSource=b.querySelector('#t').value, venaitDuChiffre=false;
+          // un fichier annuaire complet : on en extrait le bloc de donnees
+          var dansHtml=/<script id="annuaire-data"[^>]*>([\s\S]*?)<\/script>/.exec(brutSource);
+          if(dansHtml) brutSource=dansHtml[1];
+          var d=JSON.parse(brutSource);
+          if(d===null){ b.querySelector('#e').textContent='Ce fichier annuaire est vide : il ne contient encore aucune donnée enregistrée.'; return; }
+          venaitDuChiffre=!!(d && d.enc);
+          if(d && d.enc){
+            var mot=b.querySelector('#mp').value, brute=null;
+            if(!mot){ b.querySelector('#e').textContent='Cette sauvegarde est chiffrée : saisissez son mot de passe.'; return; }
+            try{ brute=await developper(d.enc.lecture,mot); }
+            catch(e1){ try{ brute=await developper(d.enc.modification,mot); }catch(e2){ brute=null; } }
+            if(!brute){ b.querySelector('#e').textContent='Mot de passe incorrect pour cette sauvegarde.'; return; }
+            d=JSON.parse(await dechiffrerTexte({iv:d.enc.iv,donnees:d.enc.donnees},brute));
+          }
+          if(!d.columns||!d.rows) throw 0;
+          var propre=tableauPropre(d.columns,d.rows);
+          state.columns=propre.columns; state.rows=propre.rows;
+          if(d.title) state.title=texteSur(d.title,state.title);
+          if(d.subtitle!==undefined) state.subtitle=texteSur(d.subtitle,'');
+          filtres={}; groupe=null;
+          sort.col=null; save(); render(); closeModal();
+          if(venaitDuChiffre && !estChiffre()){
+            messageSimple('Données reprises d\u2019une source chiffrée',
+              state.rows.length+' fiche(s) reprises. <b>Ce fichier-ci n\u2019est pas chiffré</b>&nbsp;: tant que vous ne l\u2019aurez pas chiffré '+
+              '(Options → Chiffrer l\u2019annuaire), l\u2019enregistrer écrira ces fiches en clair.');
+          }else toast(state.rows.length+' fiche(s) reprises — enregistrez pour conserver','ok');
+        }catch(e){ b.querySelector('#e').textContent='Contenu illisible : ni sauvegarde JSON, ni fichier annuaire.'; }
+      }}
+    ]
+  });
+}
+
+
+/* ============================================================
+   ENREGISTREMENT DANS LE FICHIER HTML LUI-MEME
+   - Chrome / Edge : ecriture directe dans le fichier ouvert
+     (API File System Access, autorisation demandee une fois)
+   - Autres navigateurs : telechargement d'une nouvelle version
+     complete du fichier, a mettre a la place de l'ancienne
+   ============================================================ */
+var fileHandle=null;
+
+function currentFileName(){
+  var n='';
+  try{ n=decodeURIComponent((location.pathname||'').split('/').pop()||''); }catch(e){}
+  if(!/\.html?$/i.test(n)) n=slug(state.title)+'.html';
+  return n;
+}
+
+/* reconstruit le fichier complet : l'application + les donnees */
+async function construirePaquet(pourFichier){
+  /* objet ecrit dans le fichier (ou dans une sauvegarde) : chiffre si l'annuaire l'est */
+  var courant=contenuClair();
+  if(estChiffre() && state.signature && !cleSignature && paquetOrigine){
+    // ouvert en consultation : impossible de signer. Contenu intact -> on reecrit le bloc
+    // d'origine, signature comprise. Contenu different -> il faut le mot de passe de modification.
+    if(courant!==contenuFichier) throw new Error('SANS_DROIT');
+    if(pourFichier) enAttente=null;
+    return JSON.parse(JSON.stringify(paquetOrigine));
+  }
+  var histo=await historiquePourEnregistrement(courant);
+  var payload;
+  if(estChiffre() && cleDonnees){
+    var bloc=await chiffrerTexte(courant, cleDonnees);
+    payload={
+      v:3, docId:state.docId, updated:state.updated||Date.now(),
+      enc:{alg:'AES-256-GCM', kdf:'PBKDF2-SHA256', iter:ITER_KDF,
+           lecture:state.chiffrement.lecture,
+           modification:state.chiffrement.modification||null,
+           iv:bloc.iv, donnees:bloc.donnees, historique:histo}
+    };
+    await signerPaquet(payload);
+  }else{
+    payload={
+      v:2, docId:state.docId, title:state.title, subtitle:state.subtitle, sep:state.sep,
+      auth:state.auth, columns:state.columns, rows:state.rows,
+      updated:state.updated||Date.now(), historique:histo
+    };
+  }
+  if(pourFichier) enAttente={h:histo, c:courant, p:payload};
+  return payload;
+}
+async function selfHtml(){
+  var payload=await construirePaquet(true);
+  var clone=document.documentElement.cloneNode(true);
+  var q=function(sel){ return clone.querySelector(sel); };
+  ['#thead','#tbody','#toasts','#overlay','#banner','#empty','#listes','#vGroupe','#vTri',
+   '#vFiltres','#vAlertes','#vSignature'].forEach(function(sel){
+    var el=q(sel); if(el) el.innerHTML='';
+  });
+  ['#vFiltres','#vAlertes','#vSignature'].forEach(function(sel){
+    var el=q(sel); if(el) el.setAttribute('hidden','');
+  });
+  var ph=q('#pHead'); if(ph){ ph.querySelector('h1').textContent=''; ph.querySelector('div').textContent=''; }
+  var ps=q('#pageStyle'); if(ps) ps.parentNode.removeChild(ps);
+  ['#overlay','#banner','#empty','#editbar'].forEach(function(sel){
+    var el=q(sel); if(el) el.setAttribute('hidden','');
+  });
+  var sq=q('#q'); if(sq) sq.setAttribute('value','');
+  if(estChiffre()){
+    // le titre fait partie des données : il ne doit pas rester lisible en clair
+    var ht=q('#hTitle'); if(ht) ht.textContent='ANNUAIRE';
+    var hs=q('#hSub');   if(hs) hs.textContent='';
+  }
+  Array.prototype.forEach.call(clone.querySelectorAll('.popup'),function(el){ el.parentNode.removeChild(el); });
+  var csvTag=q('#annuaire-csv');
+  if(csvTag) csvTag.textContent=CSV_TEMPLATE;
+  var tag=q('#annuaire-data');
+  tag.textContent=JSON.stringify(payload).replace(/</g,'\\u003c');
+  return '<!DOCTYPE html>\n'+clone.outerHTML+'\n';
+}
+
+/* memorisation du fichier choisi, d'une session a l'autre */
+function idbOpen(){
+  return new Promise(function(res,rej){
+    try{
+      var r=indexedDB.open('annuaire-fs',1);
+      r.onupgradeneeded=function(){ r.result.createObjectStore('handles'); };
+      r.onsuccess=function(){ res(r.result); };
+      r.onerror=function(){ rej(r.error); };
+    }catch(e){ rej(e); }
+  });
+}
+async function rememberHandle(h){
+  try{ var db=await idbOpen(); db.transaction('handles','readwrite').objectStore('handles').put(h,state.docId||'default'); }catch(e){}
+}
+async function recallHandle(){
+  try{
+    var db=await idbOpen();
+    return await new Promise(function(res){
+      var rq=db.transaction('handles','readonly').objectStore('handles').get(state.docId||'default');
+      rq.onsuccess=function(){ res(rq.result||null); };
+      rq.onerror=function(){ res(null); };
+    });
+  }catch(e){ return null; }
+}
+
+async function saveToFile(saveAs){
+  if(verrouille){ toast('Déverrouillez le fichier avant de l\u2019enregistrer','err'); return false; }
+  var html, name=currentFileName();
+  try{ html=await selfHtml(); }
+  catch(e){
+    if(e && e.message==='SANS_DROIT'){
+      messageSimple('Enregistrement impossible en consultation',
+        'Le contenu a changé, et ce fichier est signé&nbsp;: seul le <b>mot de passe de modification</b> permet de l\u2019enregistrer. '+
+        'Passez en mode édition, puis enregistrez.');
+      return false;
+    }
+    throw e;
+  }
+  try{
+    if(window.showSaveFilePicker){
+      var h=(!saveAs && fileHandle) ? fileHandle : null;
+      if(h){
+        var perm=await h.queryPermission({mode:'readwrite'});
+        if(perm!=='granted') perm=await h.requestPermission({mode:'readwrite'});
+        if(perm!=='granted') h=null;
+      }
+      if(!h){
+        h=await window.showSaveFilePicker({
+          suggestedName:name,
+          types:[{description:'Page HTML',accept:{'text/html':['.html']}}]
+        });
+      }
+      var w=await h.createWritable();
+      await w.write(new Blob([html],{type:'text/html'}));
+      await w.close();
+      fileHandle=h; rememberHandle(h);
+      markSaved();
+      toast('Annuaire enregistré dans « '+(h.name||name)+' »','ok');
+      return true;
+    }
+  }catch(e){
+    if(e && (e.name==='AbortError'||e.name==='NotAllowedError')){
+      if(e.name==='AbortError'){ return false; }
+    }
+  }
+  var ok=await download(name,html,'text/html;charset=utf-8');
+  if(ok){
+    markSaved();
+    toast('Nouvelle version téléchargée — remplacez l’ancien fichier par celui-ci','ok');
+  }else{
+    toast('Enregistrement impossible depuis cette page','err');
+  }
+  return ok;
+}
+
+/* bandeau : brouillon plus recent que le fichier */
+function showDraftBanner(){
+  var b=$('#banner'); if(!b) return;
+  b.innerHTML='';
+  var txt=document.createElement('span');
+  txt.innerHTML='&#9888; Cette page contient des modifications <b>non enregistrées dans le fichier</b> (brouillon du '+fmtDate(state.updated)+'). Version présente dans le fichier&nbsp;: '+fmtDate(state.savedAt)+'.';
+  var a=document.createElement('button'); a.className='btn sm primary'; a.textContent='Enregistrer dans le fichier';
+  a.onclick=function(){ saveToFile(); };
+  var c=document.createElement('button'); c.className='btn sm'; c.textContent='Revenir à la version du fichier';
+  c.onclick=async function(){
+    var ok=await askConfirm('Revenir à la version du fichier','Le brouillon du navigateur sera <b>définitivement perdu</b> et l’annuaire reprendra le contenu enregistré dans le fichier. Continuer&nbsp;?','Revenir',true);
+    if(!ok) return;
+    try{ localStorage.removeItem(LS+':'+state.docId); }catch(e){}
+    location.reload();
+  };
+  b.appendChild(txt); b.appendChild(a); b.appendChild(c);
+  b.hidden=false;
+}
+function hideBanner(){ var b=$('#banner'); if(b){ b.hidden=true; b.innerHTML=''; } }
+
+
+/* ============================================================
+   CHIFFREMENT DU CONTENU (AES-256-GCM)
+   ------------------------------------------------------------
+   Une cle de donnees aleatoire de 32 octets chiffre les fiches.
+   Cette cle est elle-meme chiffree deux fois : une fois avec le
+   mot de passe de consultation, une fois avec celui de
+   modification. Chaque mot de passe ouvre donc le meme contenu,
+   mais seul le second donne le droit d'ecrire.
+   Les mots de passe ne sont stockes nulle part.
+   ============================================================ */
+var ITER_KDF=250000;
+var cleDonnees=null;        // cle de 32 octets, en memoire uniquement
+var verrouille=false;       // vrai tant que le fichier chiffre n'est pas ouvert
+var droitEcriture=false;    // vrai si l'ouverture s'est faite avec le mot de passe de modification
+
+function crypto_dispo(){
+  return !!(window.crypto && window.crypto.subtle && window.crypto.subtle.deriveKey);
+}
+function octetsAleatoires(n){
+  var a=new Uint8Array(n);
+  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(a);
+  else throw new Error('Générateur aléatoire indisponible');
+  return a;
+}
+function b64depuis(tampon){
+  var o=new Uint8Array(tampon), morceaux=[], pas=0x8000;
+  for(var i=0;i<o.length;i+=pas) morceaux.push(String.fromCharCode.apply(null,o.subarray(i,i+pas)));
+  return btoa(morceaux.join(''));
+}
+function b64vers(texte){
+  var t=atob(texte), o=new Uint8Array(t.length);
+  for(var i=0;i<t.length;i++) o[i]=t.charCodeAt(i);
+  return o;
+}
+async function deriverKEK(motDePasse, selHex){
+  var base=await crypto.subtle.importKey('raw', new TextEncoder().encode(motDePasse),
+                                         {name:'PBKDF2'}, false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    {name:'PBKDF2', salt:hexToBytes(selHex), iterations:ITER_KDF, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function envelopper(cleBrute, motDePasse){
+  var sel=randHex(16), iv=octetsAleatoires(12);
+  var kek=await deriverKEK(motDePasse, sel);
+  var ct=await crypto.subtle.encrypt({name:'AES-GCM', iv:iv}, kek, cleBrute);
+  return {sel:sel, iv:bytesToHex(iv), cle:b64depuis(ct)};
+}
+async function developper(bloc, motDePasse){
+  var kek=await deriverKEK(motDePasse, bloc.sel);
+  var brut=await crypto.subtle.decrypt({name:'AES-GCM', iv:hexToBytes(bloc.iv)}, kek, b64vers(bloc.cle));
+  return new Uint8Array(brut);
+}
+async function cleAES(brute){
+  return crypto.subtle.importKey('raw', brute, {name:'AES-GCM'}, false, ['encrypt','decrypt']);
+}
+async function chiffrerTexte(texte, brute){
+  var iv=octetsAleatoires(12);
+  var ct=await crypto.subtle.encrypt({name:'AES-GCM', iv:iv}, await cleAES(brute),
+                                     new TextEncoder().encode(texte));
+  return {iv:bytesToHex(iv), donnees:b64depuis(ct)};
+}
+async function dechiffrerTexte(bloc, brute){
+  var pt=await crypto.subtle.decrypt({name:'AES-GCM', iv:hexToBytes(bloc.iv)},
+                                     await cleAES(brute), b64vers(bloc.donnees));
+  return new TextDecoder().decode(pt);
+}
+function contenuClair(){
+  return JSON.stringify({title:state.title, subtitle:state.subtitle, sep:state.sep,
+                         columns:state.columns, rows:state.rows});
+}
+function appliquerContenu(json){
+  var d=JSON.parse(json);
+  state.title=texteSur(d.title,'')||'ANNUAIRE'; state.subtitle=texteSur(d.subtitle,'');
+  state.sep=(d.sep===','||d.sep==='\t')?d.sep:';';
+  var propre=tableauPropre(d.columns,d.rows);
+  state.columns=propre.columns; state.rows=propre.rows;
+}
+function estChiffre(){ return !!(state && state.chiffrement); }
+
+/* ---------- definition des deux mots de passe ---------- */
+function dialogueChiffrement(titre, premier){
+  return new Promise(function(res){
+    openModal({
+      title:titre,
+      build:function(b){
+        b.innerHTML=
+          '<label class="lbl">Mot de passe de CONSULTATION (lecture seule)</label>'+
+          '<input class="inp" id="l1" type="password" autocomplete="new-password">'+
+          '<label class="lbl">Confirmer</label>'+
+          '<input class="inp" id="l2" type="password" autocomplete="new-password">'+
+          '<label class="lbl">Mot de passe de MODIFICATION (lecture et écriture)</label>'+
+          '<input class="inp" id="m1" type="password" autocomplete="new-password">'+
+          '<label class="lbl">Confirmer</label>'+
+          '<input class="inp" id="m2" type="password" autocomplete="new-password">'+
+          '<div class="err" id="pe"></div>'+
+          (premier
+            ? '<div class="note"><b>À lire avant de valider.</b> Les fiches seront chiffrées en '+
+              'AES-256-GCM dans le fichier : plus rien n’y sera lisible sans mot de passe, '+
+              'ni dans un navigateur, ni dans un éditeur de texte.<br><br>'+
+              '<b>Il n’existe aucune récupération.</b> Deux mots de passe perdus, et les données '+
+              'le sont aussi, définitivement. Conservez-les ailleurs, et gardez une sauvegarde '+
+              'non chiffrée en lieu sûr avant de vous lancer.<br><br>'+
+              'Le mot de passe de consultation ouvre le fichier en lecture ; celui de modification '+
+              'ouvre et autorise l’écriture.</div>'
+            : '<div class="note">Les données ne sont pas re-chiffrées : seule la protection des '+
+              'deux mots de passe est renouvelée. Les copies du fichier déjà distribuées '+
+              'continuent de répondre aux anciens mots de passe.</div>');
+        equiperMotDePasse(b,'#l1','#l2',MIN_MDP_CHIFFREMENT);
+        equiperMotDePasse(b,'#m1','#m2',MIN_MDP_CHIFFREMENT);
+        focusInitial(b.querySelector('#l1'));
+      },
+      actions:[
+        {label:'Annuler',cls:'ghost',onClick:function(){ closeModal(); res(null); }},
+        {label:premier?'Chiffrer':'Enregistrer',cls:'primary',onClick:function(b,card,btn){
+          var l1=b.querySelector('#l1').value, l2=b.querySelector('#l2').value;
+          var m1=b.querySelector('#m1').value, m2=b.querySelector('#m2').value;
+          var pe=b.querySelector('#pe');
+          if(l1.length<MIN_MDP_CHIFFREMENT || m1.length<MIN_MDP_CHIFFREMENT){ pe.textContent='Chaque mot de passe doit comporter au moins '+MIN_MDP_CHIFFREMENT+' caractères : un fichier chiffré peut être attaqué hors ligne, sans limite de tentatives.'; return; }
+          if(l1!==l2){ pe.textContent='Les deux saisies du mot de passe de consultation diffèrent.'; return; }
+          if(m1!==m2){ pe.textContent='Les deux saisies du mot de passe de modification diffèrent.'; return; }
+          if(l1===m1){ pe.textContent='Les deux mots de passe doivent être différents, sinon la distinction ne sert à rien.'; return; }
+          closeModal(); res({lecture:l1, modification:m1});
+        }}
+      ]
+    });
+  });
+}
+
+async function chiffrerAnnuaire(){
+  if(!crypto_dispo()){
+    messageSimple('Chiffrement indisponible',
+      'Ce navigateur n’expose pas les fonctions de chiffrement nécessaires. '+
+      'Ouvrez le fichier dans un navigateur récent (Chrome, Edge, Firefox ou Safari à jour).');
+    return;
+  }
+  var mots=await dialogueChiffrement('Chiffrer l’annuaire', true);
+  if(!mots) return;
+  var brute=octetsAleatoires(32);
+  state.chiffrement={
+    lecture:await envelopper(brute, mots.lecture),
+    modification:await envelopper(brute, mots.modification)
+  };
+  cleDonnees=brute; droitEcriture=true; state.auth=null;
+  await creerCleSignature(mots.modification);
+  etatSignature={statut:'absente'};
+  await convertirHistorique(true);
+  save(); render();
+  messageSimple('Annuaire chiffré',
+    'Les fiches seront écrites chiffrées dès le prochain enregistrement. '+
+    '<b>Faites-le maintenant (Ctrl+S)</b> : tant que le fichier n’est pas réenregistré, '+
+    'il contient encore la version en clair.');
+}
+
+async function changerMotsDePasse(){
+  if(!estChiffre() || !cleDonnees){ chiffrerAnnuaire(); return; }
+  var mots=await dialogueChiffrement('Changer les mots de passe', false);
+  if(!mots) return;
+  state.chiffrement={
+    lecture:await envelopper(cleDonnees, mots.lecture),
+    modification:await envelopper(cleDonnees, mots.modification)
+  };
+  if(cleSignature && state.signature){
+    state.signature.prive=await envelopper(new TextEncoder().encode(JSON.stringify(cleSignature)), mots.modification);
+  }else{
+    await creerCleSignature(mots.modification);
+  }
+  state.updated=Date.now(); draftWrite(); updateSaveUi();
+  toast('Mots de passe renouvelés — enregistrez le fichier (Ctrl+S)','ok');
+}
+
+async function retirerChiffrement(){
+  if(!estChiffre()) return;
+  var ok=await askConfirm('Retirer le chiffrement',
+    'Les fiches redeviendront lisibles par toute personne ayant accès au fichier, '+
+    'y compris dans un éditeur de texte. Continuer&nbsp;?','Retirer le chiffrement',true);
+  if(!ok) return;
+  await convertirHistorique(false);
+  state.chiffrement=null; cleDonnees=null; droitEcriture=false;
+  state.signature=null; cleSignature=null; paquetOrigine=null; etatSignature={statut:'absente'};
+  try{ localStorage.removeItem(LS+':'+state.docId); }catch(e){}
+  save(); render();
+  toast('Chiffrement retiré — enregistrez le fichier (Ctrl+S)');
+}
+
+function messageSimple(titre, html){
+  openModal({title:titre,
+    build:function(b){ b.innerHTML='<div class="note" style="margin:0">'+html+'</div>'; },
+    actions:[{label:'Compris',cls:'primary',onClick:function(){ closeModal(); }}]});
+}
+
+/* ---------- ecran de deverrouillage ---------- */
+async function tenterOuverture(motDePasse){
+  var meta=FILE_DATA.enc, brute=null, ecriture=false;
+  try{ brute=await developper(meta.lecture, motDePasse); }
+  catch(e){
+    if(meta.modification){
+      try{ brute=await developper(meta.modification, motDePasse); ecriture=true; }
+      catch(e2){ brute=null; }
+    }
+  }
+  if(!brute) return false;
+  var json=await dechiffrerTexte({iv:meta.iv, donnees:meta.donnees}, brute);
+  cleDonnees=brute; droitEcriture=ecriture;
+  state={v:3, docId:FILE_DATA.docId||uid()+uid(), title:'ANNUAIRE', subtitle:'', sep:';',
+         columns:[], rows:[], auth:null, updated:FILE_DATA.updated||Date.now(),
+         savedAt:FILE_DATA.updated||Date.now(),
+         chiffrement:{lecture:meta.lecture, modification:meta.modification||null},
+         signature:meta.signature?{pub:meta.signature.pub, prive:meta.signature.prive}:null};
+  paquetOrigine=FILE_DATA;
+  etatSignature=await verifierPaquet(FILE_DATA);
+  cleSignature=null;
+  if(ecriture){ try{ await chargerCleSignature(motDePasse); }catch(e){ cleSignature=null; } }
+  appliquerContenu(json);
+  state.historique=Array.isArray(meta.historique)?meta.historique:[];
+  contenuFichier=contenuClair();
+  await recupererBrouillon();
+  reinitialiserAnnulation();
+  verrouille=false;
+  $('#verrou').hidden=true;
+  render();
+  checkManualCsv();
+  if(etatSignature.statut==='invalide' || etatSignature.statut==='cle-changee') expliquerSignature();
+  else if(droitEcriture) toast('Ouvert avec le mot de passe de modification','ok');
+  else if(etatSignature.premiere) toast('Signature valide — clé '+etatSignature.empreinte+' mémorisée sur ce poste','ok');
+  return true;
+}
+async function recupererBrouillon(){
+  var brut=null;
+  try{ brut=localStorage.getItem(LS+':'+state.docId); }catch(e){}
+  if(!brut) return;
+  var d=null;
+  try{ d=JSON.parse(brut); }catch(e){ return; }
+  if(!d || !d.chiffre || (d.updated||0)<=(state.savedAt||0)) return;
+  try{
+    var json=await dechiffrerTexte({iv:d.iv, donnees:d.donnees}, cleDonnees);
+    appliquerContenu(json);
+    state.updated=d.updated;
+    draftPending=true;
+  }catch(e){ /* brouillon issu d'une autre cle : on l'ignore */ }
+}
+function afficherVerrou(){
+  verrouille=true;
+  $('#verrou').hidden=false;
+  if(!crypto_dispo()){
+    // sans API de chiffrement, inutile de laisser essayer des mots de passe
+    $('#verr').textContent='Ce navigateur ne dispose pas des fonctions de chiffrement nécessaires pour ouvrir ce fichier. '+
+      'Ouvrez-le avec une version récente de Chrome, Edge, Firefox ou Safari.';
+    $('#vpw').disabled=true; $('#vgo').disabled=true;
+    return;
+  }
+  focusInitial($('#vpw'));
+}
+function cablerVerrou(){
+  var champ=$('#vpw'), bouton=$('#vgo'), erreur=$('#verr');
+  async function essayer(){
+    var mot=champ.value;
+    if(!mot){ champ.focus(); return; }
+    bouton.disabled=true; bouton.textContent='Déchiffrement…'; erreur.textContent='';
+    var ok=false, souci=null;
+    try{ ok=await tenterOuverture(mot); }catch(e){ souci=e; }
+    bouton.disabled=false; bouton.textContent='Déverrouiller';
+    if(!ok){
+      erreur.textContent = souci ? ('Déchiffrement impossible : '+(souci.message||souci))
+                                 : 'Mot de passe incorrect.';
+      champ.select();
+    }else if(draftPending){ showDraftBanner(); }
+  }
+  bouton.onclick=essayer;
+  champ.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); essayer(); } });
+}
+
+/* ============================================================
+   FICHE, DIFFUSION, QUALITE DES DONNEES
+   ============================================================ */
+
+/* devine le role des colonnes : sert a la fiche, aux vCard et aux doublons */
+function roleColonnes(){
+  var r={nom:null,fonction:null,grade:null,cellule:null,tels:[],emails:[]};
+  state.columns.forEach(function(c){
+    var n=norm(c.name);
+    if(c.type==='email') r.emails.push(c.id);
+    else if(c.type==='tel') r.tels.push(c.id);
+    else if(!r.nom && /\bnoms?\b/.test(n)) r.nom=c.id;
+    else if(!r.fonction && /fonction|emploi|\bposte\b|\btitre\b/.test(n)) r.fonction=c.id;
+    else if(!r.grade && /\bgrade\b/.test(n)) r.grade=c.id;
+    else if(!r.cellule && /\b(cellule|service|unite)\b/.test(n)) r.cellule=c.id;
+  });
+  return r;
+}
+function resumeLigne(r){
+  var roles=roleColonnes();
+  var v=roles.nom?(r.data[roles.nom]||'').trim():'';
+  if(v) return v;
+  for(var i=0;i<state.columns.length;i++){ var x=(r.data[state.columns[i].id]||'').trim(); if(x) return x; }
+  return '(fiche vide)';
+}
+
+/* ---------- fiche detaillee ---------- */
+function ouvrirFiche(id){
+  var r=state.rows.find(function(x){ return x.id===id; });
+  if(!r) return;
+  openModal({
+    title:resumeLigne(r),
+    build:function(b){
+      b.classList.add('fiche');
+      var dl=document.createElement('dl');
+      state.columns.forEach(function(c){
+        var v=(r.data[c.id]||'').trim();
+        var dt=document.createElement('dt'); dt.textContent=c.name;
+        var dd=document.createElement('dd');
+        if(!v){ dd.textContent='—'; dd.style.color='#9aa5b1'; }
+        else if(isEmail(v)){ var a=document.createElement('a'); a.href='mailto:'+v; a.textContent=v; dd.appendChild(a); }
+        else if(isPhone(v)){ var a2=document.createElement('a'); a2.href='tel:'+v.replace(/[^\d+]/g,''); a2.textContent=v; dd.appendChild(a2); }
+        else dd.textContent=v;
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+      b.appendChild(dl);
+    },
+    actions:[
+      {label:'Copier',cls:'',onClick:function(){
+        copyText(state.columns.map(function(c){ return c.name+' : '+(r.data[c.id]||''); }).join('\n'));
+      }},
+      {label:'vCard',cls:'',onClick:async function(){
+        var ok=await download(slug(resumeLigne(r))+'.vcf',construireVcard([r]),'text/vcard;charset=utf-8');
+        toast(ok?'Fiche vCard générée':'Téléchargement refusé',ok?'ok':'err');
+      }},
+      {label:'Fermer',cls:'primary',onClick:function(){ closeModal(); }}
+    ]
+  });
+}
+
+/* ---------- vCard 3.0 ---------- */
+function vcEchap(v){
+  return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\;');
+}
+function decouperNom(complet){
+  var mots=complet.trim().split(/\s+/).filter(Boolean);
+  if(!mots.length) return {nom:'',prenom:''};
+  var estMaj=function(m){ return m.length>1 && m===m.toUpperCase() && /[A-ZÀ-Ý]/.test(m); };
+  var famille=mots.filter(estMaj), autres=mots.filter(function(m){ return !estMaj(m); });
+  if(!famille.length || !autres.length){ famille=[mots[mots.length-1]]; autres=mots.slice(0,-1); }
+  return {nom:famille.join(' '), prenom:autres.join(' ')};
+}
+function construireVcard(lignes){
+  var roles=roleColonnes(), cartes=[];
+  var connus=[roles.nom,roles.fonction,roles.cellule].concat(roles.tels,roles.emails).filter(Boolean);
+  lignes.forEach(function(r){
+    if(!state.columns.some(function(c){ return (r.data[c.id]||'').trim(); })) return;
+    var complet=resumeLigne(r), d=decouperNom(roles.nom?(r.data[roles.nom]||complet):complet);
+    var L=['BEGIN:VCARD','VERSION:3.0'];
+    L.push('N:'+vcEchap(d.nom)+';'+vcEchap(d.prenom)+';;;');
+    L.push('FN:'+vcEchap(complet));
+    var org=vcEchap(state.title||'');
+    var cel=roles.cellule?(r.data[roles.cellule]||'').trim():'';
+    if(org||cel) L.push('ORG:'+org+(cel?';'+vcEchap(cel):''));
+    var fct=roles.fonction?(r.data[roles.fonction]||'').trim():'';
+    if(fct) L.push('TITLE:'+vcEchap(fct));
+    roles.tels.forEach(function(cid){ var t=(r.data[cid]||'').trim(); if(t) L.push('TEL;TYPE=WORK,VOICE:'+vcEchap(t)); });
+    roles.emails.forEach(function(cid){ var m=(r.data[cid]||'').trim(); if(m) L.push('EMAIL;TYPE=INTERNET,WORK:'+vcEchap(m)); });
+    var notes=[];
+    state.columns.forEach(function(c){
+      if(connus.indexOf(c.id)>=0) return;
+      var v=(r.data[c.id]||'').trim(); if(v) notes.push(c.name+' : '+v);
+    });
+    if(notes.length) L.push('NOTE:'+vcEchap(notes.join('\n')));
+    L.push('END:VCARD');
+    cartes.push(L.join('\r\n'));
+  });
+  return cartes.join('\r\n')+'\r\n';
+}
+async function exporterVcard(){
+  var lignes=visibleRows();
+  var texte=construireVcard(lignes);
+  var nb=(texte.match(/BEGIN:VCARD/g)||[]).length;
+  if(!nb){ toast('Aucune fiche à exporter','err'); return; }
+  var ok=await download(slug(state.title)+'-contacts-'+stamp()+'.vcf',texte,'text/vcard;charset=utf-8');
+  if(ok) toast(nb+' contact'+(nb>1?'s':'')+' exporté'+(nb>1?'s':'')+' en vCard','ok');
+  else copyText(texte);
+}
+
+/* ---------- adresses e-mail des fiches affichees ---------- */
+function adressesAffichees(){
+  var vues=Object.create(null), liste=[];
+  visibleRows().forEach(function(r){
+    state.columns.forEach(function(c){
+      var v=(r.data[c.id]||'').trim();
+      if(isEmail(v) && !vues[v.toLowerCase()]){ vues[v.toLowerCase()]=true; liste.push(v); }
+    });
+  });
+  return liste;
+}
+function copierEmails(){
+  var liste=adressesAffichees();
+  if(!liste.length){ toast('Aucune adresse e-mail dans les fiches affichées','err'); return; }
+  copyText(liste.join('; '));
+  toast(liste.length+' adresse'+(liste.length>1?'s':'')+' copiée'+(liste.length>1?'s':'')+', prêtes à coller en destinataires','ok');
+}
+
+/* ---------- impression ---------- */
+function imprimer(){
+  var e=$('#pHead');
+  if(e){
+    e.querySelector('h1').textContent=state.title||'ANNUAIRE';
+    e.querySelector('div').textContent=(state.subtitle?state.subtitle+' — ':'')+
+      visibleRows().length+' fiche(s) — édité le '+new Date().toLocaleString('fr-FR',{dateStyle:'long',timeStyle:'short'});
+  }
+  var st=document.getElementById('pageStyle');
+  if(!st){ st=document.createElement('style'); st.id='pageStyle'; document.head.appendChild(st); }
+  st.textContent='@page{size:A4 '+(state.columns.length>5?'landscape':'portrait')+';margin:12mm}';
+  toutRendre();
+  try{ window.print(); }
+  catch(err){ toast('Impression indisponible ici — ouvrez le fichier directement dans le navigateur','err'); }
+}
+
+/* ---------- doublons ---------- */
+function chercherDoublons(){
+  var roles=roleColonnes(), groupes=[];
+  function parCle(calcul,motif){
+    var m=Object.create(null);
+    state.rows.forEach(function(r){ var k=calcul(r); if(!k) return; (m[k]=m[k]||[]).push(r); });
+    Object.keys(m).forEach(function(k){ if(m[k].length>1) groupes.push({motif:motif,lignes:m[k]}); });
+  }
+  if(roles.nom) parCle(function(r){ return norm(r.data[roles.nom]).replace(/[\s\-]+/g,' ').trim(); },'Même nom');
+  roles.emails.forEach(function(cid){ parCle(function(r){ return norm(r.data[cid]).trim(); },'Même adresse e-mail'); });
+  roles.tels.forEach(function(cid){ parCle(function(r){ var d=(r.data[cid]||'').replace(/\D/g,''); return d.length>=6?d:''; },'Même numéro de téléphone'); });
+  return groupes;
+}
+function dialogueDoublons(){
+  var groupes=chercherDoublons();
+  openModal({
+    title:'Doublons possibles',
+    build:function(b){
+      if(!groupes.length){ b.innerHTML='<div class="note" style="margin:0">Aucun doublon détecté&nbsp;: ni nom, ni adresse e-mail, ni numéro en double.</div>'; return; }
+      var intro=document.createElement('div'); intro.className='note'; intro.style.margin='0 0 10px';
+      intro.innerHTML=groupes.length+' regroupement(s) à examiner. Un numéro partagé (standard, secrétariat) peut être légitime&nbsp;: rien n\u2019est supprimé sans votre accord, et <b>Ctrl+Z</b> annule.';
+      b.appendChild(intro);
+      groupes.forEach(function(g){
+        var t=document.createElement('table'); t.className='tbl2'; t.style.marginBottom='12px';
+        var h=document.createElement('tr'); var th=document.createElement('th'); th.colSpan=2; th.textContent=g.motif; h.appendChild(th); t.appendChild(h);
+        g.lignes.forEach(function(r){
+          var tr=document.createElement('tr');
+          var td=document.createElement('td');
+          td.textContent=state.columns.map(function(c){ return (r.data[c.id]||'').trim(); }).filter(Boolean).join(' · ');
+          var ta=document.createElement('td'); ta.style.cssText='width:1%;white-space:nowrap;text-align:right';
+          var bs=document.createElement('button'); bs.className='btn sm danger'; bs.textContent='Supprimer';
+          bs.disabled=!editMode;
+          bs.onclick=function(){
+            state.rows=state.rows.filter(function(x){ return x.id!==r.id; });
+            save(); render(); toast('Fiche supprimée — Ctrl+Z pour annuler'); dialogueDoublons();
+          };
+          ta.appendChild(bs); tr.appendChild(td); tr.appendChild(ta); t.appendChild(tr);
+        });
+        b.appendChild(t);
+      });
+    },
+    actions:[{label:'Fermer',cls:'primary',onClick:function(){ closeModal(); }}]
+  });
+}
+
+/* ---------- valeurs d'une colonne : harmonisation des variantes ---------- */
+function cleCanonique(v){ return norm(v).replace(/[\s\-_.'\u2019]/g,''); }
+function dialogueValeurs(col){
+  var comptes=valeursDistinctes(col.id);
+  var valeurs=Object.keys(comptes).filter(Boolean).sort(function(a,b){ return a.localeCompare(b,'fr',{sensitivity:'base'}); });
+  var familles=Object.create(null);
+  valeurs.forEach(function(v){ var k=cleCanonique(v); (familles[k]=familles[k]||[]).push(v); });
+  function remplacer(ancienne,nouvelle){
+    state.rows.forEach(function(r){ if(cleValeur(r.data[col.id])===ancienne) r.data[col.id]=nouvelle; });
+  }
+  openModal({
+    title:'Valeurs de « '+col.name+' »',
+    build:function(b){
+      var variantes=Object.keys(familles).filter(function(k){ return familles[k].length>1; });
+      if(variantes.length){
+        var bloc=document.createElement('div'); bloc.className='note'; bloc.style.margin='0 0 12px';
+        bloc.innerHTML='<b>Variantes probables de la même valeur</b> (écarts de casse, d\u2019accent, de tiret ou d\u2019espace)&nbsp;:';
+        variantes.forEach(function(k){
+          var f=familles[k].slice().sort(function(a,b){ return comptes[b]-comptes[a]; });
+          var ligne=document.createElement('div'); ligne.style.cssText='display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap';
+          var txt=document.createElement('span'); txt.style.flex='1';
+          txt.textContent=f.map(function(v){ return v+' ('+comptes[v]+')'; }).join('  ·  ');
+          var bt=document.createElement('button'); bt.className='btn sm primary'; bt.textContent='Tout écrire « '+f[0]+' »';
+          bt.disabled=!editMode;
+          bt.onclick=function(){
+            f.slice(1).forEach(function(v){ remplacer(v,f[0]); });
+            save(); render(); toast('Valeurs harmonisées — Ctrl+Z pour annuler','ok'); dialogueValeurs(col);
+          };
+          ligne.appendChild(txt); ligne.appendChild(bt); bloc.appendChild(ligne);
+        });
+        b.appendChild(bloc);
+      }
+      if(!valeurs.length){ var v0=document.createElement('div'); v0.className='note'; v0.style.margin='0'; v0.textContent='Cette colonne ne contient encore aucune valeur.'; b.appendChild(v0); return; }
+      var t=document.createElement('table'); t.className='tbl2';
+      t.innerHTML='<tr><th>Valeur</th><th style="text-align:right">Fiches</th><th></th></tr>';
+      valeurs.forEach(function(v){
+        var tr=document.createElement('tr');
+        var a=document.createElement('td'); a.textContent=v;
+        var n=document.createElement('td'); n.textContent=comptes[v]; n.style.textAlign='right';
+        var c=document.createElement('td'); c.style.cssText='width:1%;white-space:nowrap;text-align:right';
+        var br=document.createElement('button'); br.className='btn sm'; br.textContent='Renommer'; br.disabled=!editMode;
+        br.onclick=async function(){
+          var nv=await askText('Renommer la valeur','Nouvelle écriture, appliquée aux '+comptes[v]+' fiche(s)',v,{ok:'Appliquer'});
+          if(nv===null){ dialogueValeurs(col); return; }
+          if(nv!==v){ remplacer(v,nv); save(); render(); toast('Valeur renommée — Ctrl+Z pour annuler','ok'); }
+          dialogueValeurs(col);
+        };
+        c.appendChild(br); tr.appendChild(a); tr.appendChild(n); tr.appendChild(c); t.appendChild(tr);
+      });
+      b.appendChild(t);
+    },
+    actions:[{label:'Fermer',cls:'primary',onClick:function(){ closeModal(); }}]
+  });
+}
+
+/* ============================================================
+   ANNULATION (seance en cours) ET HISTORIQUE (dans le fichier)
+   ============================================================ */
+var pileAnnuler=[], pileRetablir=[], dernierEtat=null, enRestauration=false;
+function majAnnulation(){
+  var u=$('#bUndo'), r=$('#bRedo');
+  if(u) u.disabled=!pileAnnuler.length;
+  if(r) r.disabled=!pileRetablir.length;
+}
+function reinitialiserAnnulation(){
+  pileAnnuler=[]; pileRetablir=[]; dernierEtat=contenuClair(); majAnnulation();
+}
+function annuler(){
+  if(!editMode) return;
+  clearTimeout(saveT);
+  if(contenuClair()!==dernierEtat) save();          // integre une saisie encore en attente
+  if(!pileAnnuler.length) return;
+  pileRetablir.push(contenuClair());
+  var precedent=pileAnnuler.pop();
+  enRestauration=true; appliquerContenu(precedent); save(); enRestauration=false;
+  render(); toast('Modification annulée');
+}
+function retablir(){
+  if(!editMode || !pileRetablir.length) return;
+  clearTimeout(saveT);
+  pileAnnuler.push(contenuClair());
+  var suivant=pileRetablir.pop();
+  enRestauration=true; appliquerContenu(suivant); save(); enRestauration=false;
+  render(); toast('Modification rétablie');
+}
+
+/* ---------- historique des versions enregistrees ---------- */
+var MAX_VERSIONS=10, MAX_OCTETS_HISTORIQUE=3*1024*1024;
+var contenuFichier=null;     // contenu actuellement ecrit dans le fichier
+var enAttente=null;          // historique a valider une fois l'ecriture reussie
+
+async function convertirHistorique(versChiffre){
+  /* met toutes les versions archivees dans la forme voulue (chiffree ou non) */
+  var sortie=[];
+  var h=state.historique||[];
+  for(var i=0;i<h.length;i++){
+    var e=h[i];
+    try{
+      if(versChiffre){
+        if(e.c!==undefined){ var b=await chiffrerTexte(e.c,cleDonnees); sortie.push({t:e.t,iv:b.iv,donnees:b.donnees}); }
+        else sortie.push(e);
+      }else{
+        if(e.c!==undefined) sortie.push(e);
+        else sortie.push({t:e.t,c:await dechiffrerTexte(e,cleDonnees)});
+      }
+    }catch(err){ /* version illisible : on l'abandonne plutot que de bloquer */ }
+  }
+  state.historique=sortie;
+}
+async function historiquePourEnregistrement(courant){
+  var chiffre=estChiffre() && !!cleDonnees;
+  var h=(state.historique||[]).slice();
+  if(contenuFichier!==null && contenuFichier!==courant){
+    var entree={t:state.savedAt||Date.now()};
+    if(chiffre){ var b=await chiffrerTexte(contenuFichier,cleDonnees); entree.iv=b.iv; entree.donnees=b.donnees; }
+    else entree.c=contenuFichier;
+    h.push(entree);
+  }
+  while(h.length>MAX_VERSIONS) h.shift();
+  while(h.length>1 && JSON.stringify(h).length>MAX_OCTETS_HISTORIQUE) h.shift();
+  return h;
+}
+async function lireVersion(e){
+  var texte=(e.c!==undefined)?e.c:await dechiffrerTexte(e,cleDonnees);
+  var d=JSON.parse(texte);
+  return {texte:texte, fiches:(d.rows||[]).length, colonnes:(d.columns||[]).length};
+}
+async function dialogueHistorique(){
+  var versions=(state.historique||[]).slice().reverse(), lues=[];
+  for(var i=0;i<versions.length;i++){
+    try{ var v=await lireVersion(versions[i]); v.t=versions[i].t; lues.push(v); }
+    catch(e){ lues.push({t:versions[i].t,illisible:true}); }
+  }
+  openModal({
+    title:'Historique des versions',
+    build:function(b){
+      var intro=document.createElement('div'); intro.className='note'; intro.style.margin='0 0 12px';
+      intro.innerHTML='Chaque enregistrement conserve la version qu’il remplace, dans la limite de '+MAX_VERSIONS+
+        '. Les versions sont rangées <b>dans le fichier</b>'+(estChiffre()?', chiffrées comme le reste':'')+
+        '. Restaurer une version remplace le contenu affiché&nbsp;; rien n’est écrit tant que vous n’enregistrez pas, et <b>Ctrl+Z</b> annule.';
+      b.appendChild(intro);
+      if(!lues.length){ var v0=document.createElement('div'); v0.style.color='#6a7684'; v0.textContent='Aucune version antérieure pour l’instant : l’historique se remplit à partir du deuxième enregistrement.'; b.appendChild(v0); return; }
+      var t=document.createElement('table'); t.className='tbl2';
+      t.innerHTML='<tr><th>Version enregistrée le</th><th style="text-align:right">Fiches</th><th style="text-align:right">Colonnes</th><th></th></tr>';
+      lues.forEach(function(v){
+        var tr=document.createElement('tr');
+        var d=document.createElement('td'); d.textContent=fmtDate(v.t);
+        var f=document.createElement('td'); f.style.textAlign='right'; f.textContent=v.illisible?'—':v.fiches;
+        var c=document.createElement('td'); c.style.textAlign='right'; c.textContent=v.illisible?'—':v.colonnes;
+        var a=document.createElement('td'); a.style.cssText='width:1%;white-space:nowrap;text-align:right';
+        var br=document.createElement('button'); br.className='btn sm'; br.textContent='Restaurer';
+        br.disabled=!editMode || !!v.illisible;
+        br.onclick=function(){
+          clearTimeout(saveT);
+          appliquerContenu(v.texte); sort.col=null; filtres={}; groupe=null;
+          save(); render(); closeModal();
+          toast('Version du '+fmtDate(v.t)+' restaurée — enregistrez pour la conserver','ok');
+        };
+        a.appendChild(br); tr.appendChild(d); tr.appendChild(f); tr.appendChild(c); tr.appendChild(a); t.appendChild(tr);
+      });
+      b.appendChild(t);
+      if(!editMode){ var n=document.createElement('div'); n.className='note'; n.innerHTML='Passez en <b>mode édition</b> pour restaurer une version.'; b.appendChild(n); }
+    },
+    actions:[{label:'Fermer',cls:'primary',onClick:function(){ closeModal(); }}]
+  });
+}
+
+/* ============================================================
+   ROBUSTESSE DES MOTS DE PASSE
+   ============================================================ */
+var MIN_MDP_CHIFFREMENT=12, MIN_MDP_SIMPLE=8;
+var MOTS_COURANTS=['motdepasse','password','azerty','qwerty','123456','annuaire','admin','bonjour','soleil',
+  'secret','gendarmerie','police','france','paris','welcome','iloveyou','000000','111111','abc123',
+  'doudou','loulou','chouchou','lecture','modification','consultation','diffusion'];
+function robustesse(m){
+  if(!m) return {bits:0,niveau:0,texte:''};
+  var base=0;
+  if(/[a-z]/.test(m)) base+=26;
+  if(/[A-Z]/.test(m)) base+=26;
+  if(/\d/.test(m)) base+=10;
+  if(/[^A-Za-z0-9]/.test(m)) base+=33;
+  var parCar=Math.log(base||1)/Math.LN2, utile=0;
+  for(var i=0;i<m.length;i++){
+    var c=m.charCodeAt(i), p=i?m.charCodeAt(i-1):-99, pp=i>1?m.charCodeAt(i-2):-99;
+    if(c===p) utile+=0.2;                                         // repetition
+    else if(Math.abs(c-p)===1 && (c-p)===(p-pp)) utile+=0.25;     // suite abc, 123
+    else utile+=1;
+  }
+  var bits=utile*parCar, bas=norm(m);
+  // suite de syllabes consonne-voyelle (phrase generee, ou mot invente) : chaque syllabe
+  // ne vaut qu'environ 6,3 bits, bien moins que deux caracteres tires au hasard
+  var coeur=m.replace(/[\-_. ]/g,'');
+  if(coeur.length>=8 && /^([bcdfghjklmnpqrstvwxz][aeiouy])+$/.test(coeur)){
+    bits=Math.min(bits,(coeur.length/2)*6.32);
+  }else if(/^[A-Za-z\u00c0-\u00ff]+$/.test(coeur)){
+    // uniquement des lettres : tres probablement des mots, bien plus previsibles que du hasard
+    bits=Math.min(bits,coeur.length*(coeur.length<m.length?2.2:2.5));
+  }
+  MOTS_COURANTS.forEach(function(w){ if(bas.indexOf(w)>=0) bits-=w.length*parCar*0.85; });
+  if(/(19|20)\d\d/.test(m)) bits-=8;                               // une annee
+  if(/^[A-Za-zÀ-ÿ]+[\-_. ]?\d{1,4}[!?.*]?$/.test(m)) bits=Math.min(bits,34);   // un mot suivi de chiffres
+  bits=Math.max(0,Math.round(bits));
+  var niveau=bits<45?1:(bits<65?2:(bits<85?3:4));
+  var libelles=['','Faible : un attaquant disposant du fichier le retrouverait','Moyen : tient face à un curieux, pas face à un attaquant équipé','Bon','Excellent'];
+  return {bits:bits,niveau:niveau,texte:libelles[niveau]+'  (≈ '+bits+' bits, estimation)'};
+}
+function phraseDePasse(){
+  /* six groupes prononçables consonne-voyelle : environ 76 bits d'alea reel */
+  var C='bcdfgjklmnprstvz', V='aeiou', groupes=[];
+  function tirage(n){
+    var limite=256-(256%n), o=new Uint8Array(1);
+    do{ crypto.getRandomValues(o); }while(o[0]>=limite);
+    return o[0]%n;
+  }
+  for(var g=0;g<6;g++){
+    groupes.push(C.charAt(tirage(16))+V.charAt(tirage(5))+C.charAt(tirage(16))+V.charAt(tirage(5)));
+  }
+  return groupes.join('-');
+}
+function equiperMotDePasse(b,selChamp,selConfirm,minimum){
+  /* ajoute sous un champ : jauge de robustesse et generateur de phrase de passe */
+  var champ=b.querySelector(selChamp), confirm=b.querySelector(selConfirm);
+  if(!champ) return;
+  var zone=document.createElement('div');
+  zone.innerHTML='<div class="jauge"><i></i></div><div class="jauge-t"></div>'+
+    '<div class="gen"><button type="button" class="btn sm">Générer une phrase de passe</button></div>';
+  champ.parentNode.insertBefore(zone,champ.nextSibling);
+  var barre=zone.querySelector('.jauge i'), texte=zone.querySelector('.jauge-t'), gen=zone.querySelector('.gen');
+  var couleurs=['#e6eaef','#b42318','#b4600a','#0f7b45','#0b5d34'];
+  function maj(){
+    var r=robustesse(champ.value);
+    barre.style.width=(r.niveau*25)+'%'; barre.style.background=couleurs[r.niveau];
+    var manque=champ.value && champ.value.length<minimum ? ('Encore '+(minimum-champ.value.length)+' caractère(s) pour atteindre le minimum de '+minimum+'. ') : '';
+    texte.textContent=manque+r.texte;
+  }
+  champ.addEventListener('input',maj);
+  gen.querySelector('button').onclick=function(){
+    var p=phraseDePasse();
+    champ.value=p; if(confirm) confirm.value=p;
+    var vieux=gen.querySelector('code'); if(vieux){ vieux.nextSibling.remove(); vieux.remove(); }
+    var code=document.createElement('code'); code.textContent=p;
+    var cp=document.createElement('button'); cp.type='button'; cp.className='btn sm'; cp.textContent='Copier';
+    cp.onclick=function(){ copyText(p); };
+    gen.appendChild(code); gen.appendChild(cp);
+    maj();
+  };
+  maj();
+}
+
+/* ============================================================
+   SIGNATURE DES ENREGISTREMENTS (ECDSA P-256 / SHA-256)
+   ------------------------------------------------------------
+   La cle privee de signature est enfermee sous le mot de passe
+   de MODIFICATION. Seul un redacteur peut donc produire une
+   signature valide ; tout lecteur peut la verifier avec la cle
+   publique. L'empreinte de cette cle est memorisee a la premiere
+   ouverture : si elle change ensuite, c'est que le fichier a ete
+   re-signe par quelqu'un d'autre, et l'application le signale.
+   ============================================================ */
+var ALG_SIGNATURE={name:'ECDSA', namedCurve:'P-256'};
+var cleSignature=null;                    // cle privee (JWK), en memoire seulement
+var etatSignature={statut:'absente'};     // absente | valide | invalide | cle-changee
+var paquetOrigine=null;                   // paquet chiffre tel qu'il est dans le fichier
+
+function messageASigner(p){
+  return new TextEncoder().encode([p.docId, p.updated, p.enc.iv, p.enc.donnees].join('|'));
+}
+function b64urlVers(t){
+  t=t.replace(/-/g,'+').replace(/_/g,'/'); while(t.length%4) t+='=';
+  return b64vers(t);
+}
+async function empreinteCle(pub){
+  var x=b64urlVers(pub.x), y=b64urlVers(pub.y), tout=new Uint8Array(x.length+y.length);
+  tout.set(x,0); tout.set(y,x.length);
+  var h=bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256',tout))).toUpperCase().slice(0,12);
+  return h.slice(0,4)+'-'+h.slice(4,8)+'-'+h.slice(8,12);
+}
+function memoriserEmpreinte(docId,empreinte){
+  try{ localStorage.setItem('annuaire.cle:'+docId,empreinte); }catch(e){}
+}
+async function creerCleSignature(motModification){
+  var paire=await crypto.subtle.generateKey(ALG_SIGNATURE,true,['sign','verify']);
+  var prv=await crypto.subtle.exportKey('jwk',paire.privateKey);
+  cleSignature={kty:'EC',crv:'P-256',x:prv.x,y:prv.y,d:prv.d};
+  state.signature={
+    pub:{kty:'EC',crv:'P-256',x:prv.x,y:prv.y},
+    prive:await envelopper(new TextEncoder().encode(JSON.stringify(cleSignature)), motModification)
+  };
+  memoriserEmpreinte(state.docId, await empreinteCle(state.signature.pub));
+}
+async function chargerCleSignature(motModification){
+  if(!state.signature){ await creerCleSignature(motModification); return; }   // fichier anterieur aux signatures
+  var brut=await developper(state.signature.prive, motModification);
+  cleSignature=JSON.parse(new TextDecoder().decode(brut));
+}
+async function signerPaquet(p){
+  if(!state.signature || !cleSignature) return;
+  var cle=await crypto.subtle.importKey('jwk',cleSignature,ALG_SIGNATURE,false,['sign']);
+  var sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},cle,messageASigner(p));
+  p.enc.signature={alg:'ECDSA-P256-SHA256', pub:state.signature.pub,
+                   prive:state.signature.prive, sig:b64depuis(sig)};
+}
+async function verifierPaquet(p){
+  var s=p && p.enc && p.enc.signature;
+  if(!s || !s.sig || !s.pub) return {statut:'absente'};
+  var bonne=false, empreinte='';
+  try{
+    var cle=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:s.pub.x,y:s.pub.y},ALG_SIGNATURE,false,['verify']);
+    bonne=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},cle,b64vers(s.sig),messageASigner(p));
+    empreinte=await empreinteCle(s.pub);
+  }catch(e){ bonne=false; }
+  if(!bonne) return {statut:'invalide',empreinte:empreinte};
+  var connue=null;
+  try{ connue=localStorage.getItem('annuaire.cle:'+p.docId); }catch(e){}
+  if(connue && connue!==empreinte) return {statut:'cle-changee',empreinte:empreinte,ancienne:connue};
+  if(!connue){ memoriserEmpreinte(p.docId,empreinte); return {statut:'valide',empreinte:empreinte,premiere:true}; }
+  return {statut:'valide',empreinte:empreinte};
+}
+function majSignature(){
+  var e=$('#vSignature'); if(!e) return;
+  if(!estChiffre()){ e.hidden=true; return; }
+  e.hidden=false; e.style.cursor='pointer'; e.onclick=expliquerSignature;
+  var s=etatSignature;
+  if(s.statut==='valide'){ e.className='pastille ok'; e.textContent='✓ Signé · clé '+s.empreinte; }
+  else if(s.statut==='invalide'){ e.className='pastille ko'; e.textContent='✕ Signature invalide'; }
+  else if(s.statut==='cle-changee'){ e.className='pastille ko'; e.textContent='⚠ Clé de signature différente'; }
+  else { e.className='pastille av'; e.textContent='Non signé'; }
+}
+function expliquerSignature(){
+  var s=etatSignature, html;
+  if(s.statut==='valide'){
+    html='Ce fichier porte une signature valide, produite avec la clé <b>'+s.empreinte+'</b>.<br><br>'+
+      'Seule une personne connaissant le <b>mot de passe de modification</b> peut produire cette signature&nbsp;: '+
+      'le contenu n’a donc pas été modifié par un simple lecteur.<br><br>'+
+      'Comparez cette empreinte avec celle que vous a communiquée le rédacteur&nbsp;: c’est la seule vérification qui ne dépende pas de ce poste.';
+  }else if(s.statut==='invalide'){
+    html='<b>La signature de ce fichier ne correspond pas à son contenu.</b><br><br>'+
+      'Le fichier a été modifié en dehors de l’application, ou par quelqu’un qui ne détenait pas le mot de passe de modification. '+
+      'Ne vous fiez pas à ce contenu sans l’avoir fait confirmer par le rédacteur.';
+  }else if(s.statut==='cle-changee'){
+    html='Ce fichier est signé, mais <b>pas avec la clé connue de ce poste</b>.<br><br>'+
+      'Clé mémorisée&nbsp;: <b>'+escapeHtml(s.ancienne||'')+'</b><br>Clé du fichier&nbsp;: <b>'+escapeHtml(s.empreinte||'')+'</b><br><br>'+
+      'Cela se produit si l’annuaire a été re-chiffré par le rédacteur… ou si quelqu’un a remplacé la signature par la sienne. '+
+      'Vérifiez l’empreinte auprès du rédacteur avant de faire confiance à ce fichier.';
+  }else{
+    html='Ce fichier chiffré n’est pas encore signé. Il le sera au prochain enregistrement effectué avec le mot de passe de modification.';
+  }
+  openModal({title:'Signature du fichier',
+    build:function(b){ b.innerHTML='<div class="note" style="margin:0">'+html+'</div>'; },
+    actions:(s.statut==='cle-changee'
+      ? [{label:'Fermer',cls:'ghost',onClick:function(){ closeModal(); }},
+         {label:'Faire confiance à cette nouvelle clé',cls:'danger',onClick:function(){
+            memoriserEmpreinte(state.docId,s.empreinte);
+            etatSignature={statut:'valide',empreinte:s.empreinte}; closeModal(); majSignature();
+            toast('Nouvelle clé mémorisée sur ce poste'); }}]
+      : [{label:'Compris',cls:'primary',onClick:function(){ closeModal(); }}])
+  });
+}
+
+/* ---------- menu Exporter ---------- */
+function menuExporter(ancre){
+  showPopup(ancre,[
+    {t:'CSV (tableur)…',f:exportCsvDialog},
+    {t:'HTML de consultation…',f:exportHtmlDialog},
+    {t:'vCard (contacts du téléphone)',f:exporterVcard},
+    {sep:true},
+    {t:'Copier les adresses e-mail affichées',f:copierEmails},
+    {t:'Imprimer…',f:imprimer}
+  ]);
+}
+
+/* ---------- init ---------- */
+state=load();
+render();
+reinitialiserAnnulation();
+$('#bUndo').onclick=annuler;
+$('#bRedo').onclick=retablir;
+document.addEventListener('keydown',function(e){
+  if(!(e.ctrlKey||e.metaKey)) return;
+  var k=(e.key||'').toLowerCase();
+  var dansChamp=/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'');
+  if(dansChamp) return;                 // dans un champ, le navigateur gere l'annulation de la frappe
+  if(k==='z' && !e.shiftKey){ e.preventDefault(); annuler(); }
+  else if(k==='y' || (k==='z' && e.shiftKey)){ e.preventDefault(); retablir(); }
+});
+var attenteRecherche=null;
+$('#q').addEventListener('input',function(){
+  clearTimeout(attenteRecherche);
+  attenteRecherche=setTimeout(function(){ renderBody(); }, state.rows.length>1500?160:0);
+});
+$('#bLock').onclick=function(){ toggleLock(); };
+function importEntry(){
+  if(editMode){ importDialog(); return; }
+  toast('Mot de passe requis pour importer des données');
+  toggleLock(importDialog);
+}
+$('#bImport2').onclick=importEntry;
+$('#bSave').onclick=function(){ saveToFile(false); };
+document.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); saveToFile(false); }
+});
+window.addEventListener('beforeunload',function(e){
+  if(isDirty()){ e.preventDefault(); e.returnValue=''; return ''; }
+});
+if(FILE_DATA && FILE_DATA.enc){
+  cablerVerrou();
+  afficherVerrou();
+}else{
+  if(draftPending) showDraftBanner();
+  checkManualCsv();
+}
+recallHandle().then(function(h){ if(h) fileHandle=h; });
+$('#bLockOff').onclick=function(){ setEdit(false); toast('Annuaire verrouillé'); };
+$('#bAddRow').onclick=function(){ addRow(); };
+$('#bAddCol').onclick=function(){ addColumn(); };
+$('#bImport').onclick=importEntry;
+$('#bExport').onclick=function(){ menuExporter(this); };
+$('#bSet').onclick=settingsDialog;
+$('#bDoublons').onclick=dialogueDoublons;
+$('#vGroupe').onchange=function(){ groupe=this.value||null; replis=Object.create(null); renderBody(); };
+$('#vTri').onchange=function(){ sort.col=this.value||null; sort.dir='asc'; vueChangee=true; render(); };
+window.addEventListener('beforeprint',toutRendre);
+['#vFiltres','#vAlertes','#vSignature'].forEach(function(sel){
+  var el=$(sel); el.tabIndex=0; el.setAttribute('role','button');
+  el.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); el.click(); } });
+});
+$('#vFiltres').onclick=effacerFiltres;
+$('#vAlertes').onclick=function(){ alerteSeulement=!alerteSeulement; renderBody(); };
+document.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){ e.preventDefault(); $('#q').focus(); $('#q').select(); }
+});
+if(!state.auth && !(FILE_DATA && FILE_DATA.enc)){
+  setTimeout(function(){ toast('Première utilisation : cliquez sur « Mode édition » pour définir le mot de passe'); },700);
+}
+updateSaveUi();
+</script>
+</body>
+</html>
