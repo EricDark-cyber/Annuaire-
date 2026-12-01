@@ -362,8 +362,14 @@ FONCTION;CELLULE;GRADE;Prenom et NOM;NUMERO DE TELEPHONE;ADRESSE E-MAIL
 
 /* ---------- utilitaires ---------- */
 var $ = function(s){ return document.querySelector(s); };
-function uid(){ return Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4); }
-function norm(s){ return (s==null?'':String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function uid(){
+  if(typeof window!=='undefined' && window.crypto && window.crypto.getRandomValues){
+    var b=new Uint8Array(6); window.crypto.getRandomValues(b);
+    return Array.prototype.map.call(b,function(x){ return x.toString(36); }).join('') + Date.now().toString(36).slice(-4);
+  }
+  return Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4);
+}
+function norm(s){ return (s==null?'':String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim(); }
 function fmtDate(ts){
   if(!ts) return '—';
   try{ return new Date(ts).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }catch(e){ return '—'; }
@@ -540,12 +546,17 @@ function randHex(n){
 function hexToBytes(h){ var a=new Uint8Array(h.length/2); for(var i=0;i<a.length;i++) a[i]=parseInt(h.substr(i*2,2),16); return a; }
 function bytesToHex(b){ return Array.prototype.map.call(b,function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); }
 function weakHash(str){ var h=5381,i; for(i=0;i<str.length;i++){ h=((h*33)^str.charCodeAt(i))>>>0; } var g=h; for(i=0;i<5000;i++){ g=((g*33)^(i^h))>>>0; } return 'w'+h.toString(16)+g.toString(16); }
-async function hashPwd(pwd,salt){
+var ITER_MDP=310000, ITER_MDP_LEGACY=120000;   /* nouveaux mots de passe ; les empreintes p1 à 120000 restent valides */
+function cryptoFort(){ return typeof window!=='undefined' && !!(window.crypto && window.crypto.subtle && window.crypto.subtle.importKey); }
+var echecsMdp=0;
+function delaiEchec(){ return Math.min(5000, 400*echecsMdp); }
+function attente(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+async function hashPwd(pwd,salt,iter){
   try{
-    if(window.crypto && crypto.subtle && crypto.subtle.importKey){
+    if(cryptoFort()){
       var enc=new TextEncoder();
       var key=await crypto.subtle.importKey('raw',enc.encode(pwd),{name:'PBKDF2'},false,['deriveBits']);
-      var bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:hexToBytes(salt),iterations:120000,hash:'SHA-256'},key,256);
+      var bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:hexToBytes(salt),iterations:(iter||ITER_MDP_LEGACY),hash:'SHA-256'},key,256);
       return 'p1:'+bytesToHex(new Uint8Array(bits));
     }
   }catch(e){}
@@ -1325,6 +1336,8 @@ function pwdSetup(title){
                     '<div class="note"><b>À noter&nbsp;:</b> le mot de passe est stocké sous forme chiffrée (PBKDF2-SHA256) dans ce navigateur. '+
                     'Il empêche la modification accidentelle ou non autorisée de l’annuaire, mais ne chiffre pas les données&nbsp;: '+
                     'il ne remplace pas la protection du poste. <b>Aucune récupération possible en cas d’oubli.</b></div>';
+        if(!cryptoFort()){ var w=document.createElement('div'); w.className='note'; w.style.color='#b42318'; w.innerHTML='<b>Attention&nbsp;:</b> chiffrement fort indisponible ici (contexte non sécurisé, ex.&nbsp;http)&nbsp;: une empreinte <b>faible</b> sera utilisée. Ouvrez la page en <b>https</b> ou en local (file://) pour bénéficier de PBKDF2 '+ITER_MDP+' itérations.'; b.appendChild(w); }
+        var w2=document.createElement('div'); w2.className='note'; w2.innerHTML='Si ce fichier est téléchargeable par d’autres (ex.&nbsp;SharePoint), son empreinte peut être attaquée hors ligne&nbsp;: ce mot de passe protège des accidents, pas d’un adversaire. Pour des fiches sensibles, utilisez le <b>chiffrement de l’annuaire</b> (AES-256-GCM).'; b.appendChild(w2);
         equiperMotDePasse(b,'#p1','#p2',MIN_MDP_SIMPLE);
         focusInitial(b.querySelector('#p1'));
       },
@@ -1335,8 +1348,8 @@ function pwdSetup(title){
           if(p1.length<MIN_MDP_SIMPLE){ pe.textContent='Le mot de passe doit comporter au moins '+MIN_MDP_SIMPLE+' caractères.'; return; }
           if(p1!==p2){ pe.textContent='Les deux saisies ne correspondent pas.'; return; }
           btn.disabled=true; btn.textContent='Chiffrement…';
-          var salt=randHex(16); var hash=await hashPwd(p1,salt);
-          closeModal(); res({salt:salt,hash:hash});
+          var salt=randHex(16); var hash=await hashPwd(p1,salt,ITER_MDP);
+          closeModal(); res({salt:salt,hash:hash,iter:ITER_MDP});
         }}
       ]
     });
@@ -1371,10 +1384,11 @@ async function toggleLock(after){
             var motSaisi=b.querySelector('#pw').value;
             await developper(state.chiffrement.modification, motSaisi);
             await chargerCleSignature(motSaisi);
-            closeModal(); droitEcriture=true; setEdit(true); toast('Mode édition activé','ok');
+            echecsMdp=0; closeModal(); droitEcriture=true; setEdit(true); toast('Mode édition activé','ok');
             if(typeof after==='function') setTimeout(after,120);
           }catch(e){
-            b.querySelector('#pe').textContent='Mot de passe incorrect.';
+            echecsMdp++; b.querySelector('#pe').textContent='Mot de passe incorrect.';
+            await attente(delaiEchec());
             btn.disabled=false; btn.textContent='Déverrouiller';
           }
         }}
@@ -1402,9 +1416,9 @@ async function toggleLock(after){
       {label:'Déverrouiller',cls:'primary',onClick:async function(b,card,btn){
         var v=b.querySelector('#pw').value;
         btn.disabled=true; btn.textContent='Vérification…';
-        var h=await hashPwd(v,state.auth.salt);
-        if(h===state.auth.hash){ closeModal(); setEdit(true); toast('Mode édition activé','ok'); if(typeof after==='function') setTimeout(after,120); }
-        else { b.querySelector('#pe').textContent='Mot de passe incorrect.'; btn.disabled=false; btn.textContent='Déverrouiller'; }
+        var h=await hashPwd(v,state.auth.salt,state.auth.iter||ITER_MDP_LEGACY);
+        if(h===state.auth.hash){ echecsMdp=0; closeModal(); setEdit(true); toast('Mode édition activé','ok'); if(typeof after==='function') setTimeout(after,120); }
+        else { echecsMdp++; b.querySelector('#pe').textContent='Mot de passe incorrect.'+(echecsMdp>1?' — attente anti-tentatives '+Math.ceil(delaiEchec()/1000)+' s':''); await attente(delaiEchec()); btn.disabled=false; btn.textContent='Déverrouiller'; }
       }}
     ]
   });
@@ -1564,6 +1578,51 @@ function importGrid(grid,mode){
   return newRows.length;
 }
 
+/* clé de dédoublonnage : e-mail normalisé, sinon n° de téléphone (chiffres), sinon nom */
+function cleFiche(data){
+  var roles=roleColonnes(), i, v;
+  for(i=0;i<roles.emails.length;i++){ v=norm(data[roles.emails[i]]||''); if(v) return 'mail:'+v; }
+  for(i=0;i<roles.tels.length;i++){ v=String(data[roles.tels[i]]||'').replace(/\D/g,''); if(v.length===11 && v.indexOf('33')===0) v='0'+v.slice(2); if(v.length>=6) return 'tel:'+v; }
+  if(roles.nom){ v=norm(data[roles.nom]||''); if(v) return 'nom:'+v; }
+  return '';
+}
+function importGridDedup(grid, policy){
+  var head=grid[0].map(function(h){ return (h||'').trim(); });
+  var prises=Object.create(null);
+  var map=head.map(function(h){
+    if(/^'[=@+\-]/.test(h)) h=h.slice(1);
+    var col=null;
+    for(var k=0;k<state.columns.length;k++){ var c=state.columns[k]; if(!prises[c.id] && norm(c.name)===norm(h)){ col=c; break; } }
+    if(!col){ col=colonnePropre({name:h||('COLONNE '+(state.columns.length+1))}); state.columns.push(col); state.rows.forEach(function(r){ r.data[col.id]=''; }); }
+    prises[col.id]=true; return col.id;
+  });
+  var nouvelles=grid.slice(1).map(function(line){
+    var d={}; state.columns.forEach(function(c){ d[c.id]=''; });
+    map.forEach(function(cid,i){ var v=(line[i]==null?'':String(line[i])).trim(); if(/^'[=@+\-]/.test(v)) v=v.slice(1); d[cid]=v; });
+    return {id:uid(),data:d};
+  });
+  var index={};
+  state.rows.forEach(function(r){ var k=cleFiche(r.data); if(k && !index[k]) index[k]=r; });
+  var ajoutes=0, ignores=0, ecrases=0, conflits=[];
+  nouvelles.forEach(function(nr){
+    var k=cleFiche(nr.data);
+    if(k && index[k]){
+      conflits.push(k);
+      if(policy==='ecraser'){ map.forEach(function(cid){ index[k].data[cid]=nr.data[cid]; }); ecrases++; }
+      else ignores++;
+    }else{
+      state.rows.push(nr); if(k) index[k]=nr; ajoutes++;
+    }
+  });
+  sort.col=null; save(); render();
+  return {nb:ajoutes, rapport:{ajoutes:ajoutes, ignores:ignores, ecrases:ecrases, conflits:conflits}};
+}
+function afficherRapportImport(r){
+  openModal({ title:'Doublons détectés à l’import',
+    build:function(b){ var d=document.createElement('div'); d.className='note'; d.innerHTML=escapeHtml(r.ajoutes+' ajoutée(s), '+r.ignores+' ignorée(s), '+r.ecrases+' écrasée(s)')+'<br>Clés en conflit&nbsp;: '+escapeHtml(r.conflits.slice(0,50).join(' | '))+(r.conflits.length>50?' …':''); b.appendChild(d); },
+    actions:[{label:'Compris',cls:'primary',onClick:function(){ closeModal(); }}] });
+}
+
 /* ---------- zone CSV ecrite a la main dans le fichier ---------- */
 var CSV_TEMPLATE='\nFONCTION;CELLULE;GRADE;Prenom et NOM;NUMERO DE TELEPHONE;ADRESSE E-MAIL\n'+
                  '# Exemple : retirez le # en debut de ligne pour activer la fiche.\n'+
@@ -1642,6 +1701,8 @@ function importDialog(){
           '<option value="add">Ajouter les lignes à l’annuaire existant</option>'+
           '<option value="rep">Remplacer intégralement l’annuaire</option>'+
         '</select>'+
+        '<label class="chk" style="display:block;margin-top:8px"><input type="checkbox" id="dd"> Détecter les doublons à l’import (e-mail, puis téléphone, puis nom)</label>'+
+        '<select class="inp" id="dp" style="margin-top:6px"><option value="ignorer">Doublons : ignorer la ligne importée</option><option value="ecraser">Doublons : écraser la fiche existante</option></select>'+
         '<div class="note">La première ligne doit contenir les <b>noms de colonnes</b>. Les colonnes reconnues sont alimentées&nbsp;; '+
         'les colonnes inconnues sont <b>créées automatiquement</b>. Séparateur&nbsp;; ou&nbsp;, détecté automatiquement.</div><div class="err" id="e"></div>';
       b.querySelector('#f').addEventListener('change',function(ev){
@@ -1658,9 +1719,13 @@ function importDialog(){
         if(!txt.trim()){ b.querySelector('#e').textContent='Aucun contenu à importer.'; return; }
         var grid=parseCsv(txt);
         if(grid.length<2){ b.querySelector('#e').textContent='Fichier illisible ou sans données.'; return; }
-        var nb=importGrid(grid,b.querySelector('#m').value);
+        var mode=b.querySelector('#m').value, dd=b.querySelector('#dd') && b.querySelector('#dd').checked;
+        var nb, rapport=null;
+        if(mode==='add' && dd){ var r=importGridDedup(grid, b.querySelector('#dp').value); nb=r.nb; rapport=r.rapport; }
+        else { nb=importGrid(grid,mode); }
         closeModal();
-        toast(nb+' ligne(s) importée(s)','ok');
+        toast(nb+' ligne(s) importée(s)'+(rapport?', '+rapport.ignores+' ignorée(s), '+rapport.ecrases+' écrasée(s)':''),'ok');
+        if(rapport && rapport.conflits.length) afficherRapportImport(rapport);
       }}
     ]
   });
@@ -1869,7 +1934,7 @@ function settingsDialog(){
         '<div class="row2"><button class="btn" id="sv">&#128190; Enregistrer dans le fichier</button>'+
         '<button class="btn" id="sva">Enregistrer sous&hellip; (copie)</button></div>'+
         '<label class="lbl">Versions et sauvegardes</label>'+
-        '<div class="row2"><button class="btn" id="hv">Historique des versions ('+((state.historique||[]).length)+')</button></div>'+
+        '<div class="row2"><button class="btn" id="hv">Historique des versions ('+((state.historique||[]).length)+')</button><button class="btn danger" id="ph" '+(editMode?'':'disabled')+'>Purger l’historique</button></div>'+
         '<div class="row2" style="margin-top:8px"><button class="btn" id="jx">&#8681; '+(estChiffre()?'Sauvegarde chiffrée':'Exporter la sauvegarde')+'</button>'+
         (estChiffre()?'<button class="btn danger" id="jxc">Sauvegarde en clair…</button>':'')+
         '<button class="btn" id="ji" '+(editMode?'':'disabled')+'>&#8679; Restaurer / reprendre un fichier</button></div>'+
@@ -1908,6 +1973,12 @@ function settingsDialog(){
       b.querySelector('#sv').onclick=function(){ saveToFile(false); };
       b.querySelector('#sva').onclick=function(){ saveToFile(true); };
       b.querySelector('#hv').onclick=function(){ closeModal(); dialogueHistorique(); };
+      b.querySelector('#ph').onclick=async function(){
+        var n=(state.historique||[]).length;
+        var ok=await askConfirm('Purger l’historique','Supprimer les '+n+' version(s) archivée(s) dans le fichier&nbsp;? Le contenu actuel est conservé.','Purger',true);
+        if(!ok) return;
+        state.historique=[]; save(); closeModal(); toast('Historique purgé ('+n+' version(s))');
+      };
       function sauvegardeClaire(){
         return JSON.stringify({title:state.title,subtitle:state.subtitle,sep:state.sep,columns:state.columns,rows:state.rows,exported:new Date().toISOString()},null,1);
       }
@@ -2178,7 +2249,7 @@ function hideBanner(){ var b=$('#banner'); if(b){ b.hidden=true; b.innerHTML='';
    mais seul le second donne le droit d'ecrire.
    Les mots de passe ne sont stockes nulle part.
    ============================================================ */
-var ITER_KDF=250000;
+var ITER_KDF=310000;   /* stocké dans chaque paquet exporté : les anciens paquets restent déchiffrables */
 var cleDonnees=null;        // cle de 32 octets, en memoire uniquement
 var verrouille=false;       // vrai tant que le fichier chiffre n'est pas ouvert
 var droitEcriture=false;    // vrai si l'ouverture s'est faite avec le mot de passe de modification
